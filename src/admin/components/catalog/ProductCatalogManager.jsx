@@ -347,6 +347,7 @@ export const ProductCatalogManager = () => {
     headerSubmenuTitle: '',
     showInNavigation: true,
     basePrice: 5.0,
+    defaultOrderQuantity: 100,
     minOrderQty: 100,
     summary: '',
     description: '',
@@ -397,6 +398,7 @@ export const ProductCatalogManager = () => {
       headerSubmenuTitle: '',
       showInNavigation: true,
       basePrice: 5.0,
+      defaultOrderQuantity: 100,
       minOrderQty: 100,
       summary: '',
       description: '',
@@ -474,11 +476,12 @@ export const ProductCatalogManager = () => {
       headerSubmenuId: prod.headerSubmenuId || prod.navigationSubmenuId || '',
       headerSubmenuTitle: prod.headerSubmenuTitle || prod.navigationSubmenuTitle || '',
       showInNavigation: prod.showInNavigation !== false,
-      basePrice: prod.basePrice !== undefined ? prod.basePrice : (prod.price !== undefined ? prod.price : 5.0),
+      basePrice: prod.basePrice !== undefined && prod.basePrice !== null ? prod.basePrice : (prod.price !== undefined && prod.price !== null ? prod.price : 0),
       images: initialImages,
       image: initialImages[0] || prod.image || '',
       designGuidelines: initialGuidelines,
-      minOrderQty: prod.minOrderQty || 100,
+      defaultOrderQuantity: prod.defaultOrderQuantity ?? prod.minOrderQty ?? (prod.tieredPricing?.[0]?.tierMin || 100),
+      minOrderQty: prod.minOrderQty ?? prod.defaultOrderQuantity ?? (prod.tieredPricing?.[0]?.tierMin || 100),
       orientation: prod.orientation || 'horizontal',
       paperSizes: prod.paperSizes || [],
       enableOrientation: prod.enableOrientation ?? true,
@@ -531,6 +534,7 @@ export const ProductCatalogManager = () => {
         title: 'Premium Velvet Business Cards',
         category: 'Business Cards',
         basePrice: 3.5,
+        defaultOrderQuantity: 100,
         minOrderQty: 100,
         summary: '350 GSM luxury cardstock with velvet soft-touch coating.',
         enableOrientation: false,
@@ -555,6 +559,7 @@ export const ProductCatalogManager = () => {
         title: 'A4 Glossy Promotional Flyers',
         category: 'Printing',
         basePrice: 4.0,
+        defaultOrderQuantity: 250,
         minOrderQty: 250,
         summary: 'Vibrant full-color printed leaflets for sales and promotion.',
         enableOrientation: true,
@@ -581,6 +586,7 @@ export const ProductCatalogManager = () => {
         title: 'Outdoor Vinyl Flex Banner (Sq.Ft)',
         category: 'Printing',
         basePrice: 18.0,
+        defaultOrderQuantity: 1,
         minOrderQty: 1,
         summary: 'Weatherproof high-resolution flex banner calculated per sq. feet.',
         enableOrientation: false,
@@ -604,6 +610,7 @@ export const ProductCatalogManager = () => {
         title: 'GST Invoice / Bill Book (NCR)',
         category: 'Printing',
         basePrice: 120.0,
+        defaultOrderQuantity: 5,
         minOrderQty: 5,
         summary: 'Carbonless NCR duplicate/triplicate bill books with serial numbering.',
         enableOrientation: false,
@@ -628,6 +635,7 @@ export const ProductCatalogManager = () => {
         title: 'Custom Die-Cut Vinyl Stickers',
         category: 'Printing',
         basePrice: 2.5,
+        defaultOrderQuantity: 100,
         minOrderQty: 100,
         summary: 'Waterproof die-cut vinyl stickers for products and branding.',
         enableOrientation: false,
@@ -649,6 +657,7 @@ export const ProductCatalogManager = () => {
         title: 'Custom Product Packaging Box',
         category: 'Corporate Gifting',
         basePrice: 35.0,
+        defaultOrderQuantity: 50,
         minOrderQty: 50,
         summary: 'Custom size die-cut corrugated carton product box.',
         enableOrientation: false,
@@ -734,18 +743,31 @@ export const ProductCatalogManager = () => {
 
     const cleanImages = (formData.images || []).filter(Boolean);
 
-    // Safe fallback for basePrice and minOrderQty without breaking pricing engine
-    const derivedBasePrice = formData.basePrice !== undefined && !isNaN(Number(formData.basePrice))
-      ? Number(formData.basePrice)
-      : (formData.tieredPricing?.[0]?.pricePerUnit !== undefined ? Number(formData.tieredPricing[0].pricePerUnit) : 5.0);
+    const rawQty = formData.defaultOrderQuantity !== undefined && formData.defaultOrderQuantity !== ''
+      ? formData.defaultOrderQuantity
+      : formData.minOrderQty;
+    const parsedQty = parseInt(rawQty, 10);
+    if (!parsedQty || isNaN(parsedQty) || parsedQty < 1) {
+      alert('Default Order Quantity must be a positive integer (minimum 1).');
+      setFormActiveTab('general');
+      return;
+    }
 
-    const derivedMOQ = formData.minOrderQty && !isNaN(Number(formData.minOrderQty))
-      ? parseInt(formData.minOrderQty)
-      : (formData.tieredPricing?.[0]?.tierMin ? parseInt(formData.tieredPricing[0].tierMin) : 100);
+    const rawBasePrice = formData.basePrice;
+    if (rawBasePrice === '' || rawBasePrice === undefined || rawBasePrice === null || isNaN(Number(rawBasePrice)) || Number(rawBasePrice) < 0) {
+      alert('Base Price Per Unit must be a valid non-negative number.');
+      setFormActiveTab('general');
+      return;
+    }
+
+    // Safe fallback for basePrice and defaultOrderQuantity without breaking pricing engine
+    const derivedBasePrice = Math.max(0, Number(rawBasePrice));
+    const derivedMOQ = parsedQty;
 
     const payload = {
       ...formData,
       basePrice: derivedBasePrice,
+      defaultOrderQuantity: derivedMOQ,
       minOrderQty: derivedMOQ,
       navigationMenuId: formData.navigationMenuId || '',
       navigationMenuTitle: formData.navigationMenuTitle || matchedNavMenu?.title || '',
@@ -932,10 +954,10 @@ export const ProductCatalogManager = () => {
                   </div>
                 )}
                 <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-slate-900/85 backdrop-blur-xs text-white font-bold text-[14px] border border-white/20">
-                  Base ₹{prod.basePrice}
+                  Base ₹{prod.basePrice ?? prod.price ?? 0}
                 </div>
                 <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-emerald-500 text-white font-bold text-[10px]">
-                  MOQ {prod.minOrderQty || 100} pcs
+                  Qty {prod.defaultOrderQuantity ?? prod.minOrderQty ?? 100} {prod.unit || 'pcs'}
                 </div>
               </div>
 

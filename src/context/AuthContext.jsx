@@ -146,7 +146,7 @@ export const AuthProvider = ({ children }) => {
     const currentAddresses = userProfile?.addresses || [];
 
     // Check if an identical address already exists (same street, city, and pincode)
-    const duplicateIdx = currentAddresses.findIndex(a => 
+    const duplicateIdx = currentAddresses.findIndex(a =>
       (a.addressLine1 || '').trim().toLowerCase() === (newAddr.addressLine1 || '').trim().toLowerCase() &&
       (a.city || '').trim().toLowerCase() === (newAddr.city || '').trim().toLowerCase() &&
       (a.pincode || '').trim() === (newAddr.pincode || '').trim()
@@ -174,7 +174,7 @@ export const AuthProvider = ({ children }) => {
 
     // Deduplicate addresses list
     const uniqueAddresses = updatedAddresses.reduce((acc, addr) => {
-      const isDup = acc.some(a => 
+      const isDup = acc.some(a =>
         (a.addressLine1 || '').trim().toLowerCase() === (addr.addressLine1 || '').trim().toLowerCase() &&
         (a.city || '').trim().toLowerCase() === (addr.city || '').trim().toLowerCase() &&
         (a.pincode || '').trim() === (addr.pincode || '').trim()
@@ -205,14 +205,22 @@ export const AuthProvider = ({ children }) => {
   const addToCart = (product) => {
     setCartItems(prev => {
       const cartItemId = product.cartItemId || `cart_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const resolvedQty = Math.max(1, parseInt(product.qty ?? product.quantity ?? product.defaultOrderQuantity ?? product.minOrderQty ?? 1, 10) || 1);
+      const resolvedUnitPrice = Number(product.unitPrice ?? product.basePrice ?? 0) || 0;
+      const resolvedTotalPrice = product.totalPrice !== undefined && product.totalPrice !== null
+        ? Number(product.totalPrice)
+        : Math.round(resolvedQty * resolvedUnitPrice * 100) / 100;
+
       const newItem = {
         cartItemId,
         id: product.id || Date.now(),
         productId: product.id,
         name: product.name || product.title,
-        qty: product.qty || 100,
-        quantity: product.qty || 100,
+        qty: resolvedQty,
+        quantity: resolvedQty,
         selectedOptions: product.selectedOptions || {},
+        dynamicFormValues: product.dynamicFormValues || {},
+        serviceBreakdown: product.serviceBreakdown || [],
         paper: product.paper || '',
         finish: product.finish || '',
         sides: product.sides || '',
@@ -221,8 +229,8 @@ export const AuthProvider = ({ children }) => {
         calculatedArea: product.calculatedArea || null,
         areaTier: product.areaTier || null,
         areaPrice: product.areaPrice || 0,
-        unitPrice: product.unitPrice || product.basePrice || 1.5,
-        totalPrice: product.totalPrice || (product.qty * (product.unitPrice || 1.5)),
+        unitPrice: resolvedUnitPrice,
+        totalPrice: resolvedTotalPrice,
         image: product.image || (product.images && product.images[0]) || 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?q=80&w=600',
         artworkFiles: product.artworkFiles || [],
         artworkNotes: product.artworkNotes || '',

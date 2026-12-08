@@ -108,12 +108,42 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
 
 
-  // Minimum Order Quantity from product or default 100
-  const minPieces = product.minOrderQty || (product.tieredPricing?.[0]?.tierMin) || 100;
+  // Resolve Default Order Quantity dynamically from product configuration (no hardcoded 100 fallback)
+  const resolveDefaultOrderQuantity = (prod) => {
+    const raw = prod?.defaultOrderQuantity ?? prod?.minOrderQty ?? prod?.tieredPricing?.[0]?.tierMin;
+    const parsed = parseInt(raw, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+  };
 
-  const [isCustomQty, setIsCustomQty] = useState(false);
-  const [customQtyInput, setCustomQtyInput] = useState(minPieces);
-  const [quantity, setQuantity] = useState(minPieces);
+  const defaultOrderQty = resolveDefaultOrderQuantity(product);
+
+  const validTiers = React.useMemo(() => {
+    if (!Array.isArray(product?.tieredPricing)) return [];
+    return product.tieredPricing
+      .filter((t) => Number(t?.tierMin) > 0 && Number(t?.pricePerUnit) >= 0)
+      .sort((a, b) => Number(a.tierMin) - Number(b.tierMin));
+  }, [product?.tieredPricing]);
+
+  const [isCustomQty, setIsCustomQty] = useState(() =>
+    validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false
+  );
+  const [customQtyInput, setCustomQtyInput] = useState(String(defaultOrderQty));
+  const [quantity, setQuantity] = useState(defaultOrderQty);
+
+  // Sync quantity whenever product or its saved defaultOrderQuantity changes
+  useEffect(() => {
+    setQuantity(defaultOrderQty);
+    setCustomQtyInput(String(defaultOrderQty));
+    setIsCustomQty(validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false);
+  }, [product?.id, defaultOrderQty, validTiers]);
+
+  // Reset uploaded design files & notes only when switching to a different product
+  useEffect(() => {
+    setUploadedFrontFile(null);
+    setUploadedBackFile(null);
+    setDesignNotes('');
+    setAddedSuccess(false);
+  }, [product?.id]);
 
   // Design Notes state
   const [designNotes, setDesignNotes] = useState('');
@@ -238,12 +268,18 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
     }));
   };
 
-  // Active tier lookup
+  // Active tier lookup (matches highest tierMin <= selected quantity)
   const getActiveTier = () => {
-    if (!product.tieredPricing || product.tieredPricing.length === 0) return null;
-    const sortedTiers = [...product.tieredPricing].sort((a, b) => b.tierMin - a.tierMin);
-    const matched = sortedTiers.find(t => quantity >= t.tierMin);
-    return matched || sortedTiers[sortedTiers.length - 1];
+    if (product?.enableTieredPricing === false || validTiers.length === 0) return null;
+    const sortedDesc = [...validTiers].sort((a, b) => Number(b.tierMin) - Number(a.tierMin));
+    const matched = sortedDesc.find((t) => quantity >= Number(t.tierMin));
+    if (matched) return matched;
+    // If selected qty is below lowest tier and no explicit basePrice is set, fall back to lowest tier
+    const explicitBase = product?.basePrice ?? product?.price;
+    if (explicitBase === undefined || explicitBase === null || explicitBase === '') {
+      return sortedDesc[sortedDesc.length - 1];
+    }
+    return null;
   };
 
   const activeTier = getActiveTier();
@@ -251,12 +287,12 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   const hasDynamicFields = effectiveCustomSections.some(sec => sec.enabled !== false && sec.fields && sec.fields.length > 0);
 
   // Price Calculation including dynamic fields & custom area
-  const calculatePrice = () => {
-    const validQty = Math.max(1, quantity || minPieces);
-    let baseUnitPrice = product.basePrice || product.price || 5.0;
-    if (activeTier) {
-      baseUnitPrice = activeTier.pricePerUnit;
-    }
+  const calculateUnitAndTotal = () => {
+    const validQty = Math.max(1, parseInt(quantity, 10) || defaultOrderQty || 1);
+    const rawBasePrice = Math.max(0, Number(product.basePrice ?? product.price ?? 0) || 0);
+    const baseUnitPrice = activeTier
+      ? Math.max(0, Number(activeTier.pricePerUnit ?? 0) || 0)
+      : rawBasePrice;
 
     let totalModifiers = 0;
 
@@ -270,7 +306,6 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
             if (['dropdown', 'radio', 'orientation'].includes(field.type) && field.options) {
               const match = field.options.find(o => (o.value || o.label || o) === userVal);
               if (match && match.priceModifier) {
-                // Modifiers are per-unit. So they add directly to totalModifiers
                 totalModifiers += Number(match.priceModifier) || 0;
               }
             } else if (field.type === 'checkbox' && Array.isArray(userVal) && field.options) {
@@ -305,13 +340,14 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
       totalModifiers += areaPriceVal;
     }
 
-    const calculatedTotal = (baseUnitPrice + totalModifiers) * validQty;
-    return Math.max(1, Math.round(calculatedTotal));
+    const netUnit = Math.max(0, Math.round((baseUnitPrice + totalModifiers) * 100) / 100);
+    const total = Math.max(0, Math.round(netUnit * validQty * 100) / 100);
+    return { validQty, baseUnitPrice, netUnit, total };
   };
 
-  const totalPrice = calculatePrice();
-  const unitPrice = Math.max(0.01, Math.round((totalPrice / Math.max(1, quantity)) * 100) / 100);
+  const { validQty, baseUnitPrice: resolvedBaseUnitPrice, netUnit: unitPrice, total: totalPrice } = calculateUnitAndTotal();
   const pUnit = product.unit || 'pcs';
+  const unitSingular = pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '');
 
   const handleOptionChange = (key, optionName) => {
     setSelectedVariants((prev) => ({
@@ -337,13 +373,12 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   // Detailed Order Summary breakdown with price modifiers per unit
   const orderSummaryItems = React.useMemo(() => {
     const items = [];
-    const pUnitLabel = pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '');
-    const currentBasePrice = activeTier ? activeTier.pricePerUnit : (product.basePrice || product.price || 5.0);
+    const currentBasePrice = resolvedBaseUnitPrice;
 
     // 1. Base Unit Price
     items.push({
-      label: activeTier ? `Base Price (${activeTier.tierMin}+ pcs Tier)` : 'Base Unit Price',
-      value: `₹${currentBasePrice.toFixed(2)}/${pUnitLabel}`,
+      label: activeTier ? `Base Price (${activeTier.tierMin}+ ${pUnit} Tier)` : 'Base Unit Price',
+      value: `₹${currentBasePrice.toFixed(2)}/${unitSingular}`,
       priceModifier: 0,
       isBase: true
     });
@@ -406,7 +441,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
     }
 
     return items;
-  }, [hasDynamicFields, effectiveCustomSections, dynamicValues, effectiveVariants, selectedVariants, matchedAreaTier, calculatedAreaSqCm, customHeight, customWidth, activeTier, product.basePrice, product.price, pUnit]);
+  }, [hasDynamicFields, effectiveCustomSections, dynamicValues, effectiveVariants, selectedVariants, matchedAreaTier, calculatedAreaSqCm, customHeight, customWidth, activeTier, resolvedBaseUnitPrice, pUnit, unitSingular]);
 
 
   const handleAddToCart = () => {
@@ -418,21 +453,21 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
     // Use already calculated summary
     const dynamicOptionsSummary = dynamicOptionsSummaryForUI;
-    const currentBasePrice = activeTier ? activeTier.pricePerUnit : (product.basePrice || product.price || 5.0);
+    const currentBasePrice = resolvedBaseUnitPrice;
 
     const serviceBreakdown = (orderSummaryItems || []).map(item => ({
       label: item.label,
       value: item.value,
       rate: item.isBase ? currentBasePrice : (item.priceModifier || 0),
       amount: item.isBase
-        ? Math.round(currentBasePrice * Math.max(1, quantity) * 100) / 100
-        : Math.round((item.priceModifier || 0) * Math.max(1, quantity) * 100) / 100
+        ? Math.round(currentBasePrice * validQty * 100) / 100
+        : Math.round((item.priceModifier || 0) * validQty * 100) / 100
     }));
 
     addToCart({
       id: product.id,
       name: product.title || product.name,
-      qty: quantity,
+      qty: validQty,
       selectedOptions: { ...selectedVariants, ...dynamicOptionsSummary },
       dynamicFormValues: dynamicValues,
       serviceBreakdown,
@@ -464,20 +499,20 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   };
 
   const handleConfirmArtworkUpload = ({ artworkFiles, artworkNotes }) => {
-    const currentBasePrice = activeTier ? activeTier.pricePerUnit : (product.basePrice || product.price || 5.0);
+    const currentBasePrice = resolvedBaseUnitPrice;
     const serviceBreakdown = (orderSummaryItems || []).map(item => ({
       label: item.label,
       value: item.value,
       rate: item.isBase ? currentBasePrice : (item.priceModifier || 0),
       amount: item.isBase
-        ? Math.round(currentBasePrice * Math.max(1, quantity) * 100) / 100
-        : Math.round((item.priceModifier || 0) * Math.max(1, quantity) * 100) / 100
+        ? Math.round(currentBasePrice * validQty * 100) / 100
+        : Math.round((item.priceModifier || 0) * validQty * 100) / 100
     }));
 
     addToCart({
       id: product.id,
       name: product.title || product.name,
-      qty: quantity,
+      qty: validQty,
       selectedOptions: selectedVariants,
       serviceBreakdown,
       paper: selectedVariants.paperStock || '',
@@ -498,13 +533,11 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
     }
   };
 
-  // Determine starting price badge (e.g. From ₹549.00 for 300 cards)
-  const lowestQty = product.tieredPricing && product.tieredPricing.length > 0
-    ? product.tieredPricing[0].tierMin
-    : minPieces;
-  const lowestPrice = product.tieredPricing && product.tieredPricing.length > 0
-    ? Math.round(product.tieredPricing[0].tierMin * product.tieredPricing[0].pricePerUnit)
-    : Math.round(minPieces * (product.basePrice || 5));
+  // Determine starting price reference safely
+  const lowestQty = validTiers.length > 0 ? validTiers[0].tierMin : defaultOrderQty;
+  const lowestPrice = validTiers.length > 0
+    ? Math.round(validTiers[0].tierMin * Number(validTiers[0].pricePerUnit || 0) * 100) / 100
+    : Math.round(defaultOrderQty * Math.max(0, Number(product.basePrice ?? product.price ?? 0)) * 100) / 100;
 
   // Resolve related products from explicit product.relatedProductIds OR fallback to same category products
   const getRelatedProducts = () => {
@@ -542,14 +575,14 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
       </div>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 
           {/* LEFT COLUMN: PRODUCT IMAGES & GALLERY (5 cols) - Sticky ONLY on desktop (lg:), scrolls normally on mobile */}
-          <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start space-y-4">
+          <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start space-y-3.5">
 
-            {/* Stage Image Container (Matching Screenshot 1) */}
-            <div className="relative bg-[#F2F4F7] rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs h-[380px] sm:h-[450px] flex items-center justify-center group">
+            {/* Stage Image Container */}
+            <div className="relative bg-[#F2F4F7] rounded-2xl overflow-hidden border border-slate-200/90 shadow-xs aspect-[4/3] sm:aspect-square lg:h-[430px] w-full flex items-center justify-center group">
               {selectedImage ? (
                 <img
                   src={selectedImage}
@@ -574,14 +607,14 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                     alert('Product link copied to clipboard!');
                   }
                 }}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-slate-600 hover:text-slate-900 border-none cursor-pointer transition hover:scale-110"
+                className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-slate-600 hover:text-slate-900 border-none cursor-pointer transition hover:scale-105"
                 title="Share product"
               >
                 <FiShare2 className="w-4 h-4" />
               </button>
 
-              {/* Bottom Right Hover to Zoom Badge (Matching Screenshot 1) */}
-              <div className="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md">
+              {/* Bottom Right Hover to Zoom Badge */}
+              <div className="absolute bottom-3.5 right-3.5 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md">
                 <FiZoomIn className="w-3.5 h-3.5 text-white" />
                 <span>Hover to zoom</span>
               </div>
@@ -589,34 +622,34 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
             {/* Thumbnail Carousel Row */}
             {imagesList.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1 custom-scrollbar">
+              <div className="flex gap-2.5 overflow-x-auto py-1 px-0.5 custom-scrollbar">
                 {imagesList.map((img, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setSelectedImage(img)}
-                    className={`w-20 h-20 rounded-2xl overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${selectedImage === img
-                      ? 'border-[#025afc] ring-2 ring-[#025afc]/20 scale-105'
+                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${selectedImage === img
+                      ? 'border-[#025afc] ring-2 ring-[#025afc]/20'
                       : 'border-slate-200 opacity-80 hover:opacity-100'
                       }`}
                   >
-                    <img src={img} alt="Thumbnail" className="w-full h-full object-cover" />
+                    <img src={img} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
             )}
 
             {/* Trust Badges Strip below image */}
-            <div className="pt-2 flex items-center justify-center gap-6 text-[12px] font-bold text-slate-600">
-              <span className="flex items-center gap-1">
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12px] font-bold text-slate-600">
+              <span className="flex items-center gap-1.5">
                 <FiStar className="w-4 h-4 text-amber-500 fill-amber-400" /> 4.9/5 Rating
               </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
+              <span className="text-slate-300">•</span>
+              <span className="flex items-center gap-1.5">
                 <FiShield className="w-4 h-4 text-blue-600" /> Premium Quality
               </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
+              <span className="text-slate-300">•</span>
+              <span className="flex items-center gap-1.5">
                 <FiTruck className="w-4 h-4 text-emerald-600" /> Fast Dispatch
               </span>
             </div>
@@ -624,23 +657,23 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
           </div>
 
           {/* RIGHT COLUMN: PRODUCT CONFIGURATION & ORDER SUMMARY (7 cols) */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 space-y-5">
 
             {/* Government Auth Warning Banner */}
-            <div className="bg-[#FFFDF4] border border-amber-200 rounded-xl p-4 flex items-start gap-3 sm:gap-4 shadow-sm">
+            <div className="bg-[#FFFDF4] border border-amber-200 rounded-xl p-3.5 sm:p-4 flex items-start gap-3 shadow-2xs">
               <div className="bg-amber-100 p-2 rounded-full shrink-0">
-                <FiAlertTriangle className="w-5 h-5 text-amber-600" />
+                <FiAlertTriangle className="w-4 h-4 text-amber-600" />
               </div>
-              <p className="text-slate-700 text-sm font-medium leading-relaxed m-0 mt-0.5">
+              <p className="text-slate-700 text-[13px] sm:text-sm font-medium leading-relaxed m-0">
                 We do not print <strong className="font-bold">{product.title || product.category || 'this item'}</strong> for government-related works without proper authorization. If you place an order, you must provide an authorization letter from a higher authority. Failure to submit documentation will result in the cancellation of your order.
               </p>
             </div>
 
-            {/* Header Information (Matching Screenshot 1) */}
-            <div className="space-y-2.5">
+            {/* Header Information */}
+            <div className="space-y-2">
               {/* Category Pill Tag */}
               <div>
-                <span className="px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-[#025afc] bg-[#eff6ff] border border-[#025afc]/40 inline-block">
+                <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-[#025afc] bg-[#eff6ff] border border-[#025afc]/30 inline-block">
                   {product.category || 'PRINTING'}
                 </span>
               </div>
@@ -662,21 +695,21 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
               </div>
 
               {/* Dynamic Auto-Calculated Price Sub-Header */}
-              <div className="flex items-baseline gap-2 pt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pt-1">
                 <span className="text-2xl sm:text-3xl font-bold text-[#025afc]">
                   ₹{totalPrice.toFixed(2)}
                 </span>
                 <span className="text-sm font-semibold text-slate-600">
-                  for {quantity} {pUnit}
+                  for {validQty.toLocaleString()} {pUnit}
                 </span>
-                <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-                  (₹{unitPrice.toFixed(2)}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')})
+                <span className="text-xs text-slate-500 font-medium">
+                  (₹{unitPrice.toFixed(2)}/{unitSingular})
                 </span>
               </div>
             </div>
 
-            {/* DYNAMIC STOREFRONT FORM RENDERER (Matching Reference Screenshot Structure) */}
-            <div className="space-y-6 pt-2 border-t border-slate-100">
+            {/* DYNAMIC STOREFRONT FORM RENDERER */}
+            <div className="space-y-5 pt-4 border-t border-slate-200/80">
               <DynamicStorefrontForm
                 customSections={effectiveCustomSections}
                 formValues={dynamicValues}
@@ -697,25 +730,25 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[12px] font-bold text-slate-600 mb-1">Height (ft):</label>
+                      <label className="block text-[12px] font-bold text-slate-600 mb-1.5">Height (ft):</label>
                       <input
                         type="number"
                         min="0.1"
                         step="0.1"
                         value={customHeight}
                         onChange={(e) => setCustomHeight(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold text-[14px] text-slate-900 focus:outline-none focus:border-[#025afc]"
+                        className="w-full min-h-[46px] bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-[14px] text-slate-900 focus:outline-none focus:border-[#025afc]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[12px] font-bold text-slate-600 mb-1">Width (ft):</label>
+                      <label className="block text-[12px] font-bold text-slate-600 mb-1.5">Width (ft):</label>
                       <input
                         type="number"
                         min="0.1"
                         step="0.1"
                         value={customWidth}
                         onChange={(e) => setCustomWidth(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold text-[14px] text-slate-900 focus:outline-none focus:border-[#025afc]"
+                        className="w-full min-h-[46px] bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-[14px] text-slate-900 focus:outline-none focus:border-[#025afc]"
                       />
                     </div>
                   </div>
@@ -729,97 +762,202 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 </div>
               )}
 
-              {/* QUANTITY CARDS SELECTOR (Matching Screenshot 1) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="font-bold text-[14px] text-slate-900 block">
-                    Quantity
+              {/* QUANTITY SELECTOR (Dynamic from Admin Config; no hardcoded 100 pcs / ₹5 fallback card) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="productQtyInput" className="font-bold text-[13.5px] text-slate-800 block">
+                    Quantity ({pUnit})
                   </label>
-                  {activeTier && (
+                  {activeTier ? (
                     <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      Tier Rate: ₹{activeTier.pricePerUnit}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')}
+                      Tier Rate: ₹{Number(activeTier.pricePerUnit).toFixed(2)}/{unitSingular}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                      Rate: ₹{unitPrice.toFixed(2)}/{unitSingular}
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {(product.tieredPricing && product.tieredPricing.length > 0 ? product.tieredPricing : [
-                    { tierMin: product.minOrderQty, pricePerUnit: product.basePrice }
-                  ]).map((t, idx) => {
-                    const isSelected = !isCustomQty && quantity === t.tierMin;
-                    return (
+                {validTiers.length > 0 ? (
+                  <>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {validTiers.map((t, idx) => {
+                        const tierQty = Number(t.tierMin);
+                        const tierRate = Number(t.pricePerUnit || 0);
+                        const isSelected = !isCustomQty && validQty === tierQty;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setIsCustomQty(false);
+                              setQuantity(tierQty);
+                              setCustomQtyInput(String(tierQty));
+                            }}
+                            className={`min-h-[58px] px-3 py-2.5 rounded-xl text-center border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${isSelected
+                              ? 'bg-[#eff6ff] border-[#025afc] text-[#025afc] shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300'
+                              }`}
+                          >
+                            <span className="font-bold text-[14px]">{tierQty.toLocaleString()} {pUnit}</span>
+                            <span className={`text-[11.5px] font-semibold ${isSelected ? 'text-[#025afc]' : 'text-slate-500'}`}>
+                              ₹{tierRate.toFixed(2)}/{unitSingular}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Quantity Option Toggle */}
+                    <div className="pt-0.5">
                       <button
-                        key={idx}
+                        type="button"
+                        onClick={() => setIsCustomQty(!isCustomQty)}
+                        className="text-[12.5px] font-bold text-[#025afc] hover:underline bg-transparent border-none cursor-pointer p-0"
+                      >
+                        {isCustomQty ? '← Select Preset Quantity Cards' : '+ Enter Custom Quantity'}
+                      </button>
+
+                      {isCustomQty && (
+                        <div className="mt-2.5 p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                          <label htmlFor="customQtyField" className="font-bold text-[13px] text-slate-700 shrink-0">
+                            Custom Quantity ({pUnit}):
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = Math.max(1, validQty - 1);
+                                setCustomQtyInput(String(next));
+                                setQuantity(next);
+                              }}
+                              className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] cursor-pointer flex items-center justify-center"
+                            >
+                              -
+                            </button>
+                            <input
+                              id="customQtyField"
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={customQtyInput}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                setCustomQtyInput(raw);
+                                const parsed = parseInt(raw, 10);
+                                if (Number.isInteger(parsed) && parsed >= 1) {
+                                  setQuantity(parsed);
+                                }
+                              }}
+                              onBlur={() => {
+                                const parsed = parseInt(customQtyInput, 10);
+                                const safe = Number.isInteger(parsed) && parsed >= 1 ? parsed : defaultOrderQty;
+                                setCustomQtyInput(String(safe));
+                                setQuantity(safe);
+                              }}
+                              className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = validQty + 1;
+                                setCustomQtyInput(String(next));
+                                setQuantity(next);
+                              }}
+                              className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] cursor-pointer flex items-center justify-center"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  /* Direct Admin-Configured Quantity Input (no hardcoded 100 pcs / ₹5 card) */
+                  <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <button
                         type="button"
                         onClick={() => {
-                          setIsCustomQty(false);
-                          setQuantity(t.tierMin);
+                          const next = Math.max(1, validQty - 1);
+                          setCustomQtyInput(String(next));
+                          setQuantity(next);
                         }}
-                        className={`p-3 rounded-xl text-center border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${isSelected
-                          ? 'bg-[#eff6ff] border-[#025afc] text-[#025afc] shadow-3xs'
-                          : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300'
-                          }`}
+                        aria-label="Decrease quantity"
+                        className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] transition cursor-pointer flex items-center justify-center"
                       >
-                        <span className="font-bold text-[14px]">{t.tierMin.toLocaleString()} {pUnit}</span>
-                        <span className={`text-[11.5px] font-medium ${isSelected ? 'text-[#025afc]' : 'text-slate-500'}`}>
-                          ₹{t.pricePerUnit.toFixed(2)}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')}
-                        </span>
+                        -
                       </button>
-                    );
-                  })}
-                </div>
-
-                {/* Custom Quantity Option Toggle */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsCustomQty(!isCustomQty)}
-                    className="text-[12px] font-bold text-[#025afc] hover:underline bg-transparent border-none cursor-pointer"
-                  >
-                    {isCustomQty ? '← Select Preset Quantity Cards' : '+ Enter Custom Quantity'}
-                  </button>
-
-                  {isCustomQty && (
-                    <div className="mt-2 p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3">
-                      <label htmlFor="customQtyField" className="font-bold text-[13px] text-slate-700 shrink-0">
-                        Custom Quantity (pcs):
-                      </label>
                       <input
-                        id="customQtyField"
+                        id="productQtyInput"
                         type="number"
                         min="1"
+                        step="1"
                         value={customQtyInput}
                         onChange={(e) => {
-                          const val = parseInt(e.target.value) || 1;
-                          setCustomQtyInput(val);
-                          setQuantity(val);
+                          const raw = e.target.value;
+                          setCustomQtyInput(raw);
+                          const parsed = parseInt(raw, 10);
+                          if (Number.isInteger(parsed) && parsed >= 1) {
+                            setQuantity(parsed);
+                          }
                         }}
-                        className="w-32 p-2 bg-white border border-slate-300 rounded-lg font-bold text-sm text-slate-900 focus:outline-none focus:border-[#025afc]"
+                        onBlur={() => {
+                          const parsed = parseInt(customQtyInput, 10);
+                          const safe = Number.isInteger(parsed) && parsed >= 1 ? parsed : defaultOrderQty;
+                          setCustomQtyInput(String(safe));
+                          setQuantity(safe);
+                        }}
+                        className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = validQty + 1;
+                          setCustomQtyInput(String(next));
+                          setQuantity(next);
+                        }}
+                        aria-label="Increase quantity"
+                        className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] transition cursor-pointer flex items-center justify-center"
+                      >
+                        +
+                      </button>
+                      <span className="text-[13px] font-bold text-slate-600">{pUnit}</span>
                     </div>
-                  )}
-                </div>
+
+                    <div className="text-right">
+                      <span className="text-[12px] font-semibold text-slate-500 block">
+                        {validQty.toLocaleString()} {pUnit} × ₹{unitPrice.toFixed(2)}
+                      </span>
+                      <span className="text-[14px] font-bold text-[#025afc]">
+                        ₹{totalPrice.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* UPLOAD YOUR DESIGN BOX (Matching Screenshot 2) */}
-              <div className="bg-[#FAFBFD] p-5 rounded-2xl border border-slate-200 space-y-4">
+              {/* UPLOAD YOUR DESIGN BOX */}
+              <div className="bg-[#FAFBFD] p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-3.5">
                 <div className="flex items-center gap-2">
                   <FiUploadCloud className="w-5 h-5 text-[#025afc]" />
-                  <h4 className="font-bold text-[14px] text-slate-900 uppercase tracking-wide">
+                  <h4 className="font-bold text-[13.5px] text-slate-900 uppercase tracking-wide m-0">
                     Upload Your Design
                   </h4>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className={`grid grid-cols-1 ${product.enableBackDesignUpload || (selectedVariants.sides?.toLowerCase().includes('double') || selectedVariants.sides?.toLowerCase().includes('both')) ? 'sm:grid-cols-2' : ''} gap-3`}>
                   {/* Front Design Dropzone */}
-                  <label className="border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-2xl p-4 text-center cursor-pointer transition-colors block group">
-                    <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-110 transition-transform">
+                  <label className="min-h-[116px] border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group">
+                    <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-105 transition-transform">
                       <FiUploadCloud className="w-5 h-5" />
                     </div>
-                    <span className="font-bold text-[13px] text-slate-900 block">
+                    <span className="font-bold text-[13px] text-slate-900 block max-w-full truncate px-2">
                       {uploadedFrontFile ? `Front: ${uploadedFrontFile.name}` : 'Front Design'}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium block">
+                    <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
                       Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
                     </span>
                     <input
@@ -831,14 +969,14 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
                   {/* Back Design Dropzone (if double-sided, or if admin explicitly enables it) */}
                   {product.enableBackDesignUpload || (selectedVariants.sides?.toLowerCase().includes('double') || selectedVariants.sides?.toLowerCase().includes('both')) ? (
-                    <label className="border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-2xl p-4 text-center cursor-pointer transition-colors block group">
-                      <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-110 transition-transform">
+                    <label className="min-h-[116px] border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group">
+                      <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-105 transition-transform">
                         <FiUploadCloud className="w-5 h-5" />
                       </div>
-                      <span className="font-bold text-[13px] text-slate-900 block">
+                      <span className="font-bold text-[13px] text-slate-900 block max-w-full truncate px-2">
                         {uploadedBackFile ? `Back: ${uploadedBackFile.name}` : 'Back Design'}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-medium block">
+                      <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
                         Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
                       </span>
                       <input
@@ -850,7 +988,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   ) : null}
                 </div>
 
-                <p className="text-[11px] text-slate-400 font-medium text-center">
+                <p className="text-[11px] text-slate-500 font-medium text-center m-0">
                   PDF, AI, PSD, JPG, PNG, SVG, CDR — Max 10MB
                 </p>
 
@@ -860,44 +998,44 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   value={designNotes}
                   onChange={(e) => setDesignNotes(e.target.value)}
                   placeholder="Design notes or special instructions..."
-                  className="w-full p-3 rounded-xl border border-slate-200 text-[13px] font-medium text-slate-800 bg-white focus:outline-none focus:border-[#025afc] resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-[13.5px] font-medium text-slate-800 bg-white focus:outline-none focus:border-[#025afc] resize-none"
                 />
               </div>
 
               {/* ORDER SUMMARY LIGHT BLUE CARD */}
-              <div className="bg-[#eff6ff] text-slate-900 rounded-2xl p-6 border border-blue-100 space-y-4 shadow-sm">
-                <div className="flex items-center justify-between border-b border-blue-200/60 pb-3">
-                  <h4 className="font-bold text-lg text-slate-900 m-0">
+              <div className="bg-[#eff6ff] text-slate-900 rounded-2xl p-5 sm:p-6 border border-blue-200/80 space-y-4 shadow-xs">
+                <div className="flex items-center justify-between border-b border-blue-200/70 pb-3">
+                  <h4 className="font-bold text-base sm:text-lg text-slate-900 m-0">
                     Order Summary
                   </h4>
-                  <span className="text-[11px] font-bold text-[#025afc] bg-blue-100/70 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[11px] font-bold text-[#025afc] bg-white px-2.5 py-1 rounded-full uppercase tracking-wider border border-blue-200/80">
                     Price Breakdown
                   </span>
                 </div>
 
-                <div className="space-y-2.5 text-[13.5px]">
+                <div className="divide-y divide-blue-200/50 text-[13.5px]">
                   {/* Selected Options List with Price Modifiers */}
                   {orderSummaryItems.map((item, idx) => (
-                    <div key={idx} className="flex items-start justify-between gap-3 font-medium">
-                      <span className="text-slate-500 uppercase text-xs font-bold tracking-wider shrink-0 mt-0.5">
+                    <div key={idx} className="flex items-center justify-between gap-4 py-2.5 first:pt-0">
+                      <span className="text-slate-600 uppercase text-[11.5px] font-bold tracking-wider shrink-0">
                         {item.label}
                       </span>
-                      <div className="text-right">
+                      <div className="text-right flex flex-wrap items-center justify-end gap-1.5">
                         <span className="font-bold text-slate-800">
                           {item.value}
                         </span>
                         {item.priceModifier > 0 && (
-                          <span className="ml-1.5 inline-block text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
-                            @ +₹{item.priceModifier.toFixed(2)}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')}
+                          <span className="inline-block text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
+                            +₹{item.priceModifier.toFixed(2)}/{unitSingular}
                           </span>
                         )}
                         {item.priceModifier < 0 && (
-                          <span className="ml-1.5 inline-block text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
-                            @ -₹{Math.abs(item.priceModifier).toFixed(2)}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')}
+                          <span className="inline-block text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
+                            -₹{Math.abs(item.priceModifier).toFixed(2)}/{unitSingular}
                           </span>
                         )}
                         {!item.isBase && item.priceModifier === 0 && (
-                          <span className="ml-1.5 inline-block text-[10px] font-semibold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                          <span className="inline-block text-[10px] font-semibold text-slate-500 bg-white/80 px-2 py-0.5 rounded border border-slate-200/80">
                             Included
                           </span>
                         )}
@@ -906,38 +1044,38 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   ))}
 
                   {/* Quantity Row */}
-                  <div className="flex items-center justify-between font-medium pt-1">
-                    <span className="text-slate-500 uppercase text-xs font-bold tracking-wider">Quantity</span>
-                    <span className="font-bold text-slate-800">{quantity.toLocaleString()} {pUnit}</span>
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-slate-600 uppercase text-[11.5px] font-bold tracking-wider">Quantity</span>
+                    <span className="font-bold text-slate-900">{validQty.toLocaleString()} {pUnit}</span>
                   </div>
 
-                  <div className="pt-3 mt-1 border-t border-blue-200/60 space-y-2">
-                    {/* Unit Price Row */}
-                    <div className="flex items-center justify-between font-medium">
-                      <span className="text-slate-500 uppercase text-xs font-bold tracking-wider">Net Unit Price</span>
-                      <span className="font-bold text-slate-900 text-sm">₹{unitPrice.toFixed(2)}/{pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '')}</span>
-                    </div>
-
-                    {/* Total Row */}
-                    <div className="flex items-center justify-between pt-2">
-                      <div>
-                        <span className="font-bold text-slate-900 text-lg block leading-tight">Total</span>
-                        <span className="text-[11px] text-slate-500 font-medium">({quantity} × ₹{unitPrice.toFixed(2)})</span>
-                      </div>
-                      <span className="font-bold text-2xl text-[#025afc]">
-                        ₹{totalPrice.toFixed(2)}
-                      </span>
-                    </div>
+                  {/* Unit Price Row */}
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-slate-600 uppercase text-[11.5px] font-bold tracking-wider">Net Unit Price</span>
+                    <span className="font-bold text-slate-900">₹{unitPrice.toFixed(2)}/{unitSingular}</span>
                   </div>
+                </div>
+
+                {/* Highlighted Final Payable Row */}
+                <div className="bg-white/90 rounded-xl px-4 py-3.5 border border-blue-200/90 flex items-center justify-between gap-4 shadow-2xs">
+                  <div>
+                    <span className="font-bold text-slate-900 text-base sm:text-lg block leading-tight">Total Payable</span>
+                    <span className="text-[11.5px] text-slate-500 font-semibold">
+                      {validQty.toLocaleString()} {pUnit} × ₹{unitPrice.toFixed(2)}/{unitSingular}
+                    </span>
+                  </div>
+                  <span className="font-bold text-2xl sm:text-[26px] text-[#025afc]">
+                    ₹{totalPrice.toFixed(2)}
+                  </span>
                 </div>
               </div>
 
-              {/* ADD TO CART MAIN BUTTON (Matching Screenshot 2) */}
+              {/* ADD TO CART MAIN BUTTON */}
               <div>
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="w-full py-4 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-base uppercase tracking-wider shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all border-none active:scale-[0.99]"
+                  className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-[15px] uppercase tracking-wider shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all border-none active:scale-[0.99]"
                 >
                   {addedSuccess ? (
                     <>
@@ -951,24 +1089,26 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 </button>
               </div>
 
-              {/* MINT GREEN INFO CARD (Matching Screenshot 1) */}
-              <div className="bg-[#ECFDF5] border border-emerald-200/90 rounded-2xl p-4.5 space-y-1 text-slate-800">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-[14px]">
-                  <FiCheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+              {/* MINT GREEN INFO CARD */}
+              <div className="bg-[#ECFDF5] border border-emerald-200/90 rounded-xl p-4 space-y-1 text-slate-800">
+                <div className="flex items-center gap-2 text-emerald-800 font-bold text-[13.5px]">
+                  <FiCheckCircle className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
                   <span>No design ready? No problem!</span>
                 </div>
-                <p className="text-[12.5px] font-medium text-emerald-950/80 leading-relaxed pl-7">
+                <p className="text-[12.5px] font-medium text-emerald-950/80 leading-relaxed pl-6.5 m-0">
                   Upload your artwork after placing the order, or request free design assistance from our experts during checkout.
                 </p>
               </div>
 
-              {/* PRODUCT SUMMARY SNIPPET NOTE (Matching Screenshot 1) */}
-              <div className="text-[13px] font-medium text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200/80">
-                {product.summary || product.description || 'Lightweight yet sturdy standard cards. Ideal for everyday networking, event handouts, and high-volume distribution.'}
-              </div>
+              {/* PRODUCT SUMMARY SNIPPET NOTE */}
+              {(product.summary || product.description) && (
+                <div className="text-[13px] font-medium text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                  {product.summary || product.description}
+                </div>
+              )}
 
-              {/* DISPATCH & WHATSAPP SUPPORT LINES (Matching Screenshot 1) */}
-              <div className="space-y-2 text-[13px] font-bold text-slate-700 pt-1">
+              {/* DISPATCH & WHATSAPP SUPPORT LINES */}
+              <div className="space-y-2 text-[13px] font-bold text-slate-700 pt-0.5">
                 <div className="flex items-center gap-2">
                   <FiTruck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>Dispatch: <strong className="text-slate-900">2-3 Working Days</strong></span>
@@ -979,19 +1119,19 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 </div>
               </div>
 
-              {/* CTA ACTION BUTTONS: GET QUOTE & CALL NOW (Matching Screenshot 1) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {/* CTA ACTION BUTTONS: GET QUOTE & CALL NOW */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <a
                   href="https://wa.me/919669155225?text=Hello%20VisualBlink,%20I%20need%20a%20quote%20for%20product%20details"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors border-none text-decoration-none"
+                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[13.5px] uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors border-none text-decoration-none"
                 >
                   <FiFileText className="w-4 h-4" /> Get Quote On WhatsApp
                 </a>
                 <a
                   href="tel:+919669155225"
-                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors border-none text-decoration-none"
+                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[13.5px] uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors border-none text-decoration-none"
                 >
                   <FiZap className="w-4 h-4" /> Call Now
                 </a>
@@ -1073,11 +1213,11 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {relatedProductsList.map((relProd) => {
               const relImg = relProd.images?.[0] || relProd.image;
-              const relPrice = relProd.basePrice || relProd.price || 299;
+              const relPrice = relProd.basePrice ?? relProd.price ?? relProd.tieredPricing?.[0]?.pricePerUnit ?? 0;
               return (
                 <div key={relProd.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between group">
                   <div>
-                    <div className="h-44 bg-slate-100 relative overflow-hidden">
+                    <div className="aspect-[4/3] bg-slate-100 relative overflow-hidden">
                       {relImg ? (
                         <img src={relImg} alt={relProd.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                       ) : (
@@ -1085,13 +1225,13 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                           <FiPackage className="w-8 h-8 text-slate-300" />
                         </div>
                       )}
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#025afc] font-bold text-[10px] uppercase border border-blue-200">
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/90 text-[#025afc] font-bold text-[10px] uppercase border border-slate-200">
                         {relProd.category || 'Printing'}
                       </span>
                     </div>
 
                     <div className="p-4 space-y-2">
-                      <h4 className="font-bold text-sm text-slate-900 line-clamp-1 group-hover:text-[#025afc] transition-colors">
+                      <h4 className="font-bold text-sm text-slate-900 line-clamp-2 min-h-[2.5rem] group-hover:text-[#025afc] transition-colors">
                         {relProd.title}
                       </h4>
                       <div className="flex items-baseline gap-1 text-slate-500 text-xs font-bold">
@@ -1101,7 +1241,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                     </div>
                   </div>
 
-                  <div className="p-4 pt-0 border-t border-slate-100 mt-2">
+                  <div className="p-4 pt-3 border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => {
@@ -1110,7 +1250,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                         }
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-[#025afc] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border-none cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-[#07152F] hover:bg-[#025afc] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border-none cursor-pointer"
                     >
                       Select options
                     </button>

@@ -197,7 +197,7 @@ export function SearchModal({ isOpen, onClose, onSelectProduct, onNavigateSearch
                             {prod.category}
                           </span>
                           <span className="text-[14px] font-bold text-slate-400">
-                            Min {prod.minOrderQty || 1} pcs
+                            Qty {prod.defaultOrderQuantity ?? prod.minOrderQty ?? 1} {prod.unit || 'pcs'}
                           </span>
                         </div>
                         <h4 className="text-sm font-bold text-slate-900 truncate group-hover:text-[#025afc] transition-colors">

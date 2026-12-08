@@ -133,10 +133,6 @@ export function AccountPage({ setCurrentPage }) {
     }
   }, [currentUser, otpSessionVerified, setCurrentPage]);
 
-  if (!currentUser) {
-    return null; // Don't render anything while redirecting
-  }
-
   const [expandedOrderForTracking, setExpandedOrderForTracking] = useState(null);
 
   useEffect(() => {
@@ -150,6 +146,10 @@ export function AccountPage({ setCurrentPage }) {
       }
     }
   }, [userOrders]);
+
+  if (!currentUser) {
+    return null; // Don't render anything while redirecting
+  }
 
   const handlePayRemaining = async (order) => {
     try {

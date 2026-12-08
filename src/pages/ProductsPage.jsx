@@ -397,9 +397,11 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
 
     return matchesCategory && matchesSubcategory && matchesFinish && matchesPrice && matchesSearch;
   }).sort((a, b) => {
-    if (sortBy === 'price-low') return a.basePrice - b.basePrice;
-    if (sortBy === 'price-high') return b.basePrice - a.basePrice;
-    if (sortBy === 'title-az') return a.title.localeCompare(b.title);
+    const priceA = Number(a.basePrice ?? a.price ?? a.tieredPricing?.[0]?.pricePerUnit ?? 0) || 0;
+    const priceB = Number(b.basePrice ?? b.price ?? b.tieredPricing?.[0]?.pricePerUnit ?? 0) || 0;
+    if (sortBy === 'price-low') return priceA - priceB;
+    if (sortBy === 'price-high') return priceB - priceA;
+    if (sortBy === 'title-az') return (a.title || '').localeCompare(b.title || '');
     return 0;
   });
 
@@ -472,7 +474,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       </div>
 
       {/* Catalog Main Layout */}
-      <div id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+      <div id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
 
         {/* Results Bar & Active Filter Chips */}
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
@@ -559,10 +561,10 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
           {/* LEFT COLUMN: FILTERS SIDEBAR (3 cols) */}
-          <div className={`lg:col-span-3 space-y-6 ${isMobileFilterOpen ? 'block' : 'hidden lg:block'}`}>
+          <div className={`lg:col-span-3 space-y-5 ${isMobileFilterOpen ? 'block' : 'hidden lg:block'}`}>
 
             {/* Categories Card */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
@@ -712,91 +714,105 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {filteredProducts.map((prod) => {
                   const isSaved = isInWishlist(prod.id);
                   const prodImage = (prod.images && prod.images[0]) || prod.image || 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?q=80&w=800';
+                  const rawStartingPrice = prod.basePrice ?? prod.price ?? prod.tieredPricing?.[0]?.pricePerUnit ?? 0;
+                  const startingPrice = Math.max(0, Number(rawStartingPrice) || 0);
+                  const prodUnit = prod.unit || 'pcs';
+                  const unitSingular = prodUnit === 'pcs' ? 'pc' : prodUnit.replace(/s$/, '');
+                  const subLabel = prod.subcategory || prod.navigationSubmenuTitle || prod.headerSubmenuTitle || '';
 
                   return (
                     <div
                       key={prod.id}
-                      className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
+                      className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-lg hover:border-blue-200 transition-all duration-300 flex flex-col h-full group"
                     >
-                      <div>
-                        {/* Image Stage */}
-                        <div
-                          onClick={() => setSelectedProduct(prod)}
-                          className="h-52 bg-slate-100 relative overflow-hidden cursor-pointer"
-                        >
-                          <img
-                            src={prodImage}
-                            alt={prod.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                          />
+                      {/* Image Stage */}
+                      <div
+                        onClick={() => setSelectedProduct(prod)}
+                        className="aspect-[4/3] w-full bg-slate-100 relative overflow-hidden cursor-pointer shrink-0"
+                      >
+                        <img
+                          src={prodImage}
+                          alt={prod.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        />
 
-                          {/* Price Tag Badge */}
-                          <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#07152F]/90 backdrop-blur-xs text-white font-bold text-xs border border-white/20">
-                            From ₹{prod.basePrice || prod.price}
-                          </div>
-
-                          {/* Category Tag */}
-                          <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[#025afc] font-bold text-[10px] uppercase tracking-wider border border-slate-200">
-                            {getCanonicalCategory(prod.category)}
-                          </div>
-
-                          {/* Wishlist Toggle Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleWishlist(prod);
-                            }}
-                            className={`absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur-xs shadow-md flex items-center justify-center transition border-none cursor-pointer hover:scale-110 ${isSaved ? 'text-rose-600' : 'text-slate-400 hover:text-rose-600'
-                              }`}
-                            title="Add to Wishlist"
-                          >
-                            <FiHeart className={`w-4 h-4 ${isSaved ? 'fill-rose-600 text-rose-600' : ''}`} />
-                          </button>
+                        {/* Category Tag */}
+                        <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/95 backdrop-blur-xs text-[#025afc] font-bold text-[10px] uppercase tracking-wider border border-slate-200/80 shadow-2xs max-w-[60%] truncate">
+                          {getCanonicalCategory(prod.category)}
                         </div>
 
-                        {/* Product Info */}
-                        <div className="p-5 space-y-2">
+                        {/* Starting Price Badge */}
+                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#07152F]/90 backdrop-blur-xs text-white font-bold text-[11px] border border-white/20 shadow-2xs">
+                          From ₹{startingPrice}
+                        </div>
+
+                        {/* Wishlist Toggle Button */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWishlist(prod);
+                          }}
+                          className={`absolute bottom-3 right-3 w-8.5 h-8.5 rounded-full bg-white/95 backdrop-blur-xs shadow-md flex items-center justify-center transition border-none cursor-pointer hover:scale-110 ${isSaved ? 'text-rose-600' : 'text-slate-400 hover:text-rose-600'
+                            }`}
+                          title="Add to Wishlist"
+                        >
+                          <FiHeart className={`w-4 h-4 ${isSaved ? 'fill-rose-600 text-rose-600' : ''}`} />
+                        </button>
+                      </div>
+
+                      {/* Product Info & Action Bar */}
+                      <div className="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-4">
+                        <div className="space-y-2.5">
                           <h3
                             onClick={() => setSelectedProduct(prod)}
-                            className="font-bold text-base text-[#0B1633] line-clamp-1 group-hover:text-[#025afc] transition-colors cursor-pointer"
+                            className="font-bold text-[15px] sm:text-base text-[#0B1633] leading-snug line-clamp-2 min-h-[2.6rem] group-hover:text-[#025afc] transition-colors cursor-pointer m-0"
                           >
                             {prod.title}
                           </h3>
 
-                          <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
-                            {prod.summary || prod.description}
-                          </p>
-
-                          {/* Subcategory & Tag Pills */}
-                          <div className="pt-2 flex flex-wrap gap-1 text-[10px] font-bold text-slate-600">
-                            {prod.subcategory && (
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#025afc] border border-blue-100">
-                                {prod.subcategory}
+                          {/* Category / Subcategory Pills */}
+                          <div className="flex flex-wrap items-center gap-1.5 min-h-[1.5rem] text-[10.5px] font-bold">
+                            {subLabel ? (
+                              <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#025afc] border border-blue-100 truncate max-w-full">
+                                {subLabel}
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80 truncate max-w-full">
+                                {getCanonicalCategory(prod.category)}
                               </span>
                             )}
                             {prod.finish && (
-                              <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100">
+                              <span className="px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100 truncate max-w-full">
                                 {prod.finish}
                               </span>
                             )}
                           </div>
-                        </div>
-                      </div>
 
-                      {/* Action Bar */}
-                      <div className="p-5 pt-0 border-t border-slate-100 flex items-center gap-2 mt-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProduct(prod)}
-                          className="flex-1 py-2.5 px-3 rounded-2xl bg-[#07152F] hover:bg-[#025afc] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border-none cursor-pointer shadow-xs"
-                        >
-                          Configure & Buy <FiArrowRight className="w-3.5 h-3.5" />
-                        </button>
+                          {/* Starting Price Row */}
+                          <div className="pt-1 flex items-baseline justify-between gap-2">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Starting</span>
+                              <span className="text-lg font-bold text-[#025afc]">₹{startingPrice}</span>
+                              <span className="text-[11.5px] font-semibold text-slate-500">/{unitSingular}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Bar */}
+                        <div className="pt-3 border-t border-slate-100 mt-auto">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProduct(prod)}
+                            className="w-full py-2.5 px-4 rounded-xl bg-[#07152F] hover:bg-[#025afc] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border-none cursor-pointer shadow-xs"
+                          >
+                            Configure & Buy <FiArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                     </div>

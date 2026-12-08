@@ -1,19 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FiX, FiCheckCircle, FiEdit3, FiUploadCloud, FiTrash2 } from 'react-icons/fi';
 import { uploadToCloudinary } from '../../services/cloudinary';
 import { APP_CONFIG } from '../../config/appConfig';
 
 export function EditCartItemModal({ isOpen, onClose, item, onSaveItem }) {
-  const [quantity, setQuantity] = useState(item?.qty || item?.quantity || 100);
+  const [quantity, setQuantity] = useState(item?.qty || item?.quantity || 1);
   const [artworkFiles, setArtworkFiles] = useState(item?.artworkFiles || []);
   const [artworkNotes, setArtworkNotes] = useState(item?.artworkNotes || '');
   const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  useEffect(() => {
+    if (item) {
+      setQuantity(Math.max(1, parseInt(item.qty || item.quantity || 1, 10) || 1));
+      setArtworkFiles(item.artworkFiles || []);
+      setArtworkNotes(item.artworkNotes || '');
+      setErrorMsg('');
+    }
+  }, [item]);
+
   if (!isOpen || !item) return null;
 
-  const unitPrice = item.unitPrice || 1.5;
-  const recalculatedTotal = Math.round(quantity * unitPrice);
+  const unitPrice = Number(item.unitPrice ?? 0) || 0;
+  const recalculatedTotal = Math.round(quantity * unitPrice * 100) / 100;
 
   const handleFileUpload = async (files) => {
     setErrorMsg('');

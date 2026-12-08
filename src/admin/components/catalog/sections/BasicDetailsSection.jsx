@@ -89,6 +89,70 @@ export const BasicDetailsSection = ({
           />
         </div>
 
+        <div>
+          <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+            Base Price Per Unit (₹) *
+          </label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            required
+            value={formData.basePrice !== undefined && formData.basePrice !== null ? formData.basePrice : ''}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setFormData({
+                ...formData,
+                basePrice: raw === '' ? '' : Math.max(0, parseFloat(raw) || 0)
+              });
+            }}
+            placeholder="e.g. 1.00"
+            className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-[14px]"
+          />
+          <span className="text-[11px] text-slate-400 font-medium mt-1 block">
+            Rate per unit (Total = Rate × Selected Qty + add-ons).
+          </span>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+            Default Order Quantity *
+          </label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            required
+            value={
+              formData.defaultOrderQuantity !== undefined && formData.defaultOrderQuantity !== null
+                ? formData.defaultOrderQuantity
+                : (formData.minOrderQty !== undefined && formData.minOrderQty !== null ? formData.minOrderQty : 100)
+            }
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                setFormData({
+                  ...formData,
+                  defaultOrderQuantity: '',
+                  minOrderQty: ''
+                });
+                return;
+              }
+              const parsed = Math.max(1, parseInt(raw, 10) || 1);
+              setFormData({
+                ...formData,
+                defaultOrderQuantity: parsed,
+                minOrderQty: parsed
+              });
+            }}
+            placeholder="e.g. 100"
+            className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-[14px]"
+          />
+          <span className="text-[11px] text-slate-400 font-medium mt-1 block">
+            Initial quantity selected on product page (separate from stock).
+          </span>
+        </div>
+
         <div className="md:col-span-2">
           <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Pricing Unit *</label>
           <input
