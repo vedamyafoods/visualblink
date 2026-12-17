@@ -15,12 +15,15 @@ import {
   FiChevronUp,
   FiInfo,
   FiShare2,
-  FiZoomIn
+  FiZoomIn,
+  FiTrash2,
+  FiCheck
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
-import { DEFAULT_CATALOG_OPTIONS } from '../services/firebase';
+import { DEFAULT_CATALOG_OPTIONS, subscribeToHomepageTestimonials } from '../services/firebase';
+import { uploadToCloudinary } from '../services/cloudinary';
+import { APP_CONFIG } from '../config/appConfig';
 import { ArtworkUploadModal } from '../Components/cart/ArtworkUploadModal';
-import { subscribeToHomepageTestimonials } from '../services/firebase';
 import { GoogleReviewsSection } from '../Components/sections/GoogleReviewsSection';
 import { DynamicStorefrontForm } from '../Components/sections/DynamicStorefrontForm';
 import { ensureCustomSections } from '../utils/customSectionsHelper';
@@ -76,6 +79,7 @@ const DEFAULT_DESIGN_GUIDELINES = [
 
 export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts = [], onSelectProduct }) {
   const { addToCart, toggleWishlist, isInWishlist } = useAuth();
+  const isSocialService = Boolean(product?.isSocialService);
 
   const guidelinesList = (Array.isArray(product.designGuidelines) && product.designGuidelines.length > 0)
     ? product.designGuidelines
@@ -141,14 +145,84 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   useEffect(() => {
     setUploadedFrontFile(null);
     setUploadedBackFile(null);
+    setFrontUploadProgress(0);
+    setBackUploadProgress(0);
+    setFrontUploadError('');
+    setBackUploadError('');
     setDesignNotes('');
+    setDesignGuidelinesConfirmed(false);
+    setShowGuidelinesConfirmError(false);
     setAddedSuccess(false);
   }, [product?.id]);
 
-  // Design Notes state
+  // Design Notes & Artwork Upload state
   const [designNotes, setDesignNotes] = useState('');
   const [uploadedFrontFile, setUploadedFrontFile] = useState(null);
   const [uploadedBackFile, setUploadedBackFile] = useState(null);
+  const [uploadingFront, setUploadingFront] = useState(false);
+  const [frontUploadProgress, setFrontUploadProgress] = useState(0);
+  const [frontUploadError, setFrontUploadError] = useState('');
+  const [uploadingBack, setUploadingBack] = useState(false);
+  const [backUploadProgress, setBackUploadProgress] = useState(0);
+  const [backUploadError, setBackUploadError] = useState('');
+  const [designGuidelinesConfirmed, setDesignGuidelinesConfirmed] = useState(false);
+  const [showGuidelinesConfirmError, setShowGuidelinesConfirmError] = useState(false);
+
+  const handleArtworkFileSelect = async (file, side = 'front') => {
+    if (!file) return;
+    const isFront = side === 'front';
+    const setUploading = isFront ? setUploadingFront : setUploadingBack;
+    const setProgress = isFront ? setFrontUploadProgress : setBackUploadProgress;
+    const setError = isFront ? setFrontUploadError : setBackUploadError;
+    const setFileState = isFront ? setUploadedFrontFile : setUploadedBackFile;
+
+    setError('');
+    const ext = (file.name || '').split('.').pop().toLowerCase();
+    if (!APP_CONFIG.ALLOWED_ARTWORK_EXTENSIONS.includes(ext)) {
+      setError(`Unsupported format (.${ext}). Allowed: ${APP_CONFIG.ALLOWED_ARTWORK_EXTENSIONS.map(e => e.toUpperCase()).join(', ')}`);
+      return;
+    }
+
+    const sizeMB = file.size / (1024 * 1024);
+    if (sizeMB > APP_CONFIG.MAX_ARTWORK_FILE_SIZE_MB) {
+      setError(`File is ${sizeMB.toFixed(1)} MB. Max allowed size is ${APP_CONFIG.MAX_ARTWORK_FILE_SIZE_MB} MB.`);
+      return;
+    }
+
+    setUploading(true);
+    setProgress(2);
+
+    try {
+      const folderPath = `customer_artworks/${Date.now()}`;
+      const res = await uploadToCloudinary(file, folderPath, (pct) => {
+        setProgress(pct);
+      });
+
+      if (res && res.success && res.secureUrl) {
+        setFileState({
+          side,
+          fileName: res.fileName || file.name,
+          originalFileName: file.name,
+          fileType: res.fileType || file.type || ext,
+          fileSize: res.fileSize || file.size,
+          format: res.format || ext,
+          secureUrl: res.secureUrl,
+          url: res.url || res.secureUrl,
+          publicId: res.publicId,
+          cloudinaryResourceType: res.cloudinaryResourceType,
+          uploadedAt: res.uploadedAt,
+          isLargeFile: res.isLargeFile || file.size > (APP_CONFIG.LARGE_FILE_THRESHOLD_MB * 1024 * 1024),
+          expiresAt: res.expiresAt || null
+        });
+      } else {
+        setError(res?.error || 'Upload failed. Please try again.');
+      }
+    } catch (err) {
+      setError(err?.message || 'Upload failed. Please try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   // Accordion Tabs Toggle
   const [openAccordion, setOpenAccordion] = useState('description');
@@ -227,10 +301,10 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   const [stickerWhiteInk, setStickerWhiteInk] = useState('With White Ink');
   const [brochureFold, setBrochureFold] = useState('Tri Fold');
 
-  const isNcrEngine = product.enableNcrEngine || (product.category && product.category.toLowerCase().includes('bill')) || (product.category && product.category.toLowerCase().includes('book'));
-  const isVisitingCardEngine = product.enableVisitingCardEngine || (product.category && product.category.toLowerCase().includes('card'));
-  const isBrochureEngine = product.enableBrochureEngine || (product.category && product.category.toLowerCase().includes('brochure'));
-  const isStickerEngine = product.enableStickerEngine || (product.category && product.category.toLowerCase().includes('sticker'));
+  const isNcrEngine = !isSocialService && (product.enableNcrEngine || (product.category && product.category.toLowerCase().includes('bill')) || (product.category && product.category.toLowerCase().includes('book')));
+  const isVisitingCardEngine = !isSocialService && (product.enableVisitingCardEngine || (product.category && product.category.toLowerCase().includes('card')));
+  const isBrochureEngine = !isSocialService && (product.enableBrochureEngine || (product.category && product.category.toLowerCase().includes('brochure')));
+  const isStickerEngine = !isSocialService && (product.enableStickerEngine || (product.category && product.category.toLowerCase().includes('sticker')));
 
   const isSaved = isInWishlist(product.id);
 
@@ -445,9 +519,23 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
 
   const handleAddToCart = () => {
-    // Validate design upload is required before adding to cart
-    if (!uploadedFrontFile) {
+    if (uploadingFront || uploadingBack) {
+      alert("Please wait for your design file upload to finish before adding to cart.");
+      return;
+    }
+
+    // Validate design upload is required for physical printing items (optional for Social Media services)
+    if (!isSocialService && (!uploadedFrontFile || !uploadedFrontFile.secureUrl)) {
       alert("Please upload your design before proceeding to checkout. It is a required step.");
+      return;
+    }
+
+    if (!designGuidelinesConfirmed) {
+      setShowGuidelinesConfirmError(true);
+      const confirmEl = document.getElementById('design-guidelines-confirm-box');
+      if (confirmEl) {
+        confirmEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
@@ -463,6 +551,11 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
         ? Math.round(currentBasePrice * validQty * 100) / 100
         : Math.round((item.priceModifier || 0) * validQty * 100) / 100
     }));
+
+    const uploadedArtworkList = [
+      ...(uploadedFrontFile ? [uploadedFrontFile] : []),
+      ...(uploadedBackFile ? [uploadedBackFile] : [])
+    ];
 
     addToCart({
       id: product.id,
@@ -481,11 +574,10 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
       unitPrice: unitPrice,
       totalPrice: totalPrice,
       image: selectedImage || (imagesList.length > 0 ? imagesList[0] : null),
-      artworkFiles: [
-        ...(uploadedFrontFile ? [uploadedFrontFile.name] : []),
-        ...(uploadedBackFile ? [uploadedBackFile.name] : [])
-      ],
-      artworkNotes: designNotes || ''
+      artworkFiles: uploadedArtworkList,
+      artworkNotes: designNotes || '',
+      designConfirmed: true,
+      designConfirmedAt: new Date().toISOString()
     });
 
     setAddedSuccess(true);
@@ -659,15 +751,17 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
           {/* RIGHT COLUMN: PRODUCT CONFIGURATION & ORDER SUMMARY (7 cols) */}
           <div className="lg:col-span-7 space-y-5">
 
-            {/* Government Auth Warning Banner */}
-            <div className="bg-[#FFFDF4] border border-amber-200 rounded-xl p-3.5 sm:p-4 flex items-start gap-3 shadow-2xs">
-              <div className="bg-amber-100 p-2 rounded-full shrink-0">
-                <FiAlertTriangle className="w-4 h-4 text-amber-600" />
+            {/* Government Auth Warning Banner (printing items only) */}
+            {!isSocialService && (
+              <div className="bg-[#FFFDF4] border border-amber-200 rounded-xl p-3.5 sm:p-4 flex items-start gap-3 shadow-2xs">
+                <div className="bg-amber-100 p-2 rounded-full shrink-0">
+                  <FiAlertTriangle className="w-4 h-4 text-amber-600" />
+                </div>
+                <p className="text-slate-700 text-[13px] sm:text-sm font-medium leading-relaxed m-0">
+                  We do not print <strong className="font-bold">{product.title || product.category || 'this item'}</strong> for government-related works without proper authorization. If you place an order, you must provide an authorization letter from a higher authority. Failure to submit documentation will result in the cancellation of your order.
+                </p>
               </div>
-              <p className="text-slate-700 text-[13px] sm:text-sm font-medium leading-relaxed m-0">
-                We do not print <strong className="font-bold">{product.title || product.category || 'this item'}</strong> for government-related works without proper authorization. If you place an order, you must provide an authorization letter from a higher authority. Failure to submit documentation will result in the cancellation of your order.
-              </p>
-            </div>
+            )}
 
             {/* Header Information */}
             <div className="space-y-2">
@@ -699,6 +793,16 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 <span className="text-2xl sm:text-3xl font-bold text-[#025afc]">
                   ₹{totalPrice.toFixed(2)}
                 </span>
+                {isSocialService && Number(product.originalPrice) > Number(unitPrice) && (
+                  <span className="text-base font-bold text-slate-400 line-through">
+                    ₹{(Number(product.originalPrice) * validQty).toFixed(2)}
+                  </span>
+                )}
+                {isSocialService && Number(product.discountSavings) > 0 && Number(product.discountValue) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
+                    Save {product.discountType === 'flat' ? `₹${product.discountValue}` : `${product.discountValue}%`}
+                  </span>
+                )}
                 <span className="text-sm font-semibold text-slate-600">
                   for {validQty.toLocaleString()} {pUnit}
                 </span>
@@ -706,6 +810,52 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   (₹{unitPrice.toFixed(2)}/{unitSingular})
                 </span>
               </div>
+
+              {/* Social Media / Digital Service Highlights */}
+              {isSocialService && (
+                <div className="pt-3 space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {(product.platform || (Array.isArray(product.platforms) && product.platforms.length > 0)) && (
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Platforms</span>
+                        <span className="text-xs font-bold text-slate-800 block truncate">
+                          {Array.isArray(product.platforms) && product.platforms.length > 0 ? product.platforms.join(', ') : product.platform}
+                        </span>
+                      </div>
+                    )}
+                    {product.designType && (
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Service Type</span>
+                        <span className="text-xs font-bold text-slate-800 block truncate">{product.designType}</span>
+                      </div>
+                    )}
+                    {product.deliveryTime && (
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Turnaround</span>
+                        <span className="text-xs font-bold text-slate-800 block truncate">{product.deliveryTime}</span>
+                      </div>
+                    )}
+                    {product.revisions && (
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Revisions</span>
+                        <span className="text-xs font-bold text-slate-800 block truncate">{product.revisions}</span>
+                      </div>
+                    )}
+                  </div>
+                  {(product.summary || product.deliverables) && (
+                    <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-3 space-y-1">
+                      {product.summary && (
+                        <p className="text-xs font-semibold text-slate-700 m-0">{product.summary}</p>
+                      )}
+                      {product.deliverables && (
+                        <p className="text-[11.5px] font-bold text-[#025afc] m-0">
+                          Deliverables: <span className="text-slate-700 font-semibold">{product.deliverables}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* DYNAMIC STOREFRONT FORM RENDERER */}
@@ -941,55 +1091,178 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
               {/* UPLOAD YOUR DESIGN BOX */}
               <div className="bg-[#FAFBFD] p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-3.5">
-                <div className="flex items-center gap-2">
-                  <FiUploadCloud className="w-5 h-5 text-[#025afc]" />
-                  <h4 className="font-bold text-[13.5px] text-slate-900 uppercase tracking-wide m-0">
-                    Upload Your Design
-                  </h4>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <FiUploadCloud className="w-5 h-5 text-[#025afc]" />
+                    <h4 className="font-bold text-[13.5px] text-slate-900 uppercase tracking-wide m-0">
+                      {isSocialService ? 'Upload Brand Logo / Reference (Optional)' : 'Upload Your Design'}
+                    </h4>
+                  </div>
+                  <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                    CDR, PSD, AI, PDF up to {APP_CONFIG.MAX_ARTWORK_FILE_SIZE_MB}MB
+                  </span>
                 </div>
 
                 <div className={`grid grid-cols-1 ${product.enableBackDesignUpload || (selectedVariants.sides?.toLowerCase().includes('double') || selectedVariants.sides?.toLowerCase().includes('both')) ? 'sm:grid-cols-2' : ''} gap-3`}>
                   {/* Front Design Dropzone */}
-                  <label className="min-h-[116px] border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group">
-                    <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-105 transition-transform">
-                      <FiUploadCloud className="w-5 h-5" />
-                    </div>
-                    <span className="font-bold text-[13px] text-slate-900 block max-w-full truncate px-2">
-                      {uploadedFrontFile ? `Front: ${uploadedFrontFile.name}` : 'Front Design'}
-                    </span>
-                    <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
-                      Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
-                    </span>
-                    <input
-                      type="file"
-                      className="hidden"
-                      onChange={(e) => setUploadedFrontFile(e.target.files[0])}
-                    />
-                  </label>
+                  <div className="space-y-2">
+                    <label className={`min-h-[124px] border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group relative ${uploadedFrontFile?.secureUrl ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-300 hover:border-[#025afc] bg-white'}`}>
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center mx-auto mb-1.5 transition-transform ${uploadedFrontFile?.secureUrl ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-50 text-[#025afc] group-hover:scale-105'}`}>
+                        {uploadedFrontFile?.secureUrl ? <FiCheckCircle className="w-5 h-5" /> : <FiUploadCloud className="w-5 h-5" />}
+                      </div>
+
+                      {uploadingFront ? (
+                        <div className="w-full max-w-[240px] space-y-1.5">
+                          <span className="font-bold text-[12.5px] text-blue-700 block">
+                            Uploading to Cloud... {frontUploadProgress}%
+                          </span>
+                          <div className="w-full bg-blue-100 rounded-full h-2 overflow-hidden">
+                            <div
+                              className="bg-[#025afc] h-2 rounded-full transition-all duration-150"
+                              style={{ width: `${frontUploadProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : uploadedFrontFile?.secureUrl ? (
+                        <>
+                          <span className="font-bold text-[13px] text-emerald-900 block max-w-full truncate px-2">
+                            {uploadedFrontFile.originalFileName || uploadedFrontFile.fileName}
+                          </span>
+                          <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
+                            {((uploadedFrontFile.fileSize || 0) / (1024 * 1024)).toFixed(2)} MB • Uploaded Ready
+                          </span>
+                          <span className="text-[11px] text-[#025afc] underline font-bold mt-1">
+                            Click to replace file
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold text-[13px] text-slate-900 block">
+                            {isSocialService ? 'Brand Assets / Reference File' : 'Front Design'}
+                          </span>
+                          <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
+                            Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
+                          </span>
+                        </>
+                      )}
+
+                      <input
+                        type="file"
+                        accept=".pdf,.ai,.psd,.cdr,.jpg,.jpeg,.png,.svg,.webp,.zip"
+                        disabled={uploadingFront}
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) {
+                            handleArtworkFileSelect(e.target.files[0], 'front');
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+
+                    {uploadedFrontFile?.secureUrl && (
+                      <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[11.5px]">
+                        <span className="font-semibold text-slate-600 truncate">
+                          {uploadedFrontFile.isLargeFile ? 'Auto-cleans after 7 days' : 'Saved securely'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadedFrontFile(null);
+                            setFrontUploadProgress(0);
+                          }}
+                          className="text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 bg-transparent border-none cursor-pointer"
+                        >
+                          <FiTrash2 className="w-3.5 h-3.5" /> Remove
+                        </button>
+                      </div>
+                    )}
+                    {frontUploadError && (
+                      <p className="text-[11.5px] font-bold text-rose-600 m-0">{frontUploadError}</p>
+                    )}
+                  </div>
 
                   {/* Back Design Dropzone (if double-sided, or if admin explicitly enables it) */}
                   {product.enableBackDesignUpload || (selectedVariants.sides?.toLowerCase().includes('double') || selectedVariants.sides?.toLowerCase().includes('both')) ? (
-                    <label className="min-h-[116px] border-2 border-dashed border-slate-300 hover:border-[#025afc] bg-white rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group">
-                      <div className="w-9 h-9 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center mx-auto mb-1.5 group-hover:scale-105 transition-transform">
-                        <FiUploadCloud className="w-5 h-5" />
-                      </div>
-                      <span className="font-bold text-[13px] text-slate-900 block max-w-full truncate px-2">
-                        {uploadedBackFile ? `Back: ${uploadedBackFile.name}` : 'Back Design'}
-                      </span>
-                      <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
-                        Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
-                      </span>
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) => setUploadedBackFile(e.target.files[0])}
-                      />
-                    </label>
+                    <div className="space-y-2">
+                      <label className={`min-h-[124px] border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center group ${uploadedBackFile?.secureUrl ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-300 hover:border-[#025afc] bg-white'}`}>
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center mx-auto mb-1.5 transition-transform ${uploadedBackFile?.secureUrl ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-50 text-[#025afc] group-hover:scale-105'}`}>
+                          {uploadedBackFile?.secureUrl ? <FiCheckCircle className="w-5 h-5" /> : <FiUploadCloud className="w-5 h-5" />}
+                        </div>
+
+                        {uploadingBack ? (
+                          <div className="w-full max-w-[240px] space-y-1.5">
+                            <span className="font-bold text-[12.5px] text-blue-700 block">
+                              Uploading Back... {backUploadProgress}%
+                            </span>
+                            <div className="w-full bg-blue-100 rounded-full h-2 overflow-hidden">
+                              <div
+                                className="bg-[#025afc] h-2 rounded-full transition-all duration-150"
+                                style={{ width: `${backUploadProgress}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : uploadedBackFile?.secureUrl ? (
+                          <>
+                            <span className="font-bold text-[13px] text-emerald-900 block max-w-full truncate px-2">
+                              {uploadedBackFile.originalFileName || uploadedBackFile.fileName}
+                            </span>
+                            <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
+                              {((uploadedBackFile.fileSize || 0) / (1024 * 1024)).toFixed(2)} MB • Uploaded Ready
+                            </span>
+                            <span className="text-[11px] text-[#025afc] underline font-bold mt-1">
+                              Click to replace file
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-[13px] text-slate-900 block">Back Design</span>
+                            <span className="text-[11.5px] text-slate-500 font-medium block mt-0.5">
+                              Drop file or <span className="text-[#025afc] underline font-bold">browse</span>
+                            </span>
+                          </>
+                        )}
+
+                        <input
+                          type="file"
+                          accept=".pdf,.ai,.psd,.cdr,.jpg,.jpeg,.png,.svg,.webp,.zip"
+                          disabled={uploadingBack}
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files?.[0]) {
+                              handleArtworkFileSelect(e.target.files[0], 'back');
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                      </label>
+
+                      {uploadedBackFile?.secureUrl && (
+                        <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[11.5px]">
+                          <span className="font-semibold text-slate-600 truncate">
+                            {uploadedBackFile.isLargeFile ? 'Auto-cleans after 7 days' : 'Saved securely'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadedBackFile(null);
+                              setBackUploadProgress(0);
+                            }}
+                            className="text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 bg-transparent border-none cursor-pointer"
+                          >
+                            <FiTrash2 className="w-3.5 h-3.5" /> Remove
+                          </button>
+                        </div>
+                      )}
+                      {backUploadError && (
+                        <p className="text-[11.5px] font-bold text-rose-600 m-0">{backUploadError}</p>
+                      )}
+                    </div>
                   ) : null}
                 </div>
 
                 <p className="text-[11px] text-slate-500 font-medium text-center m-0">
-                  PDF, AI, PSD, JPG, PNG, SVG, CDR — Max 10MB
+                  PDF, AI, PSD, CDR, JPG, PNG, SVG, WEBP, ZIP — Max {APP_CONFIG.MAX_ARTWORK_FILE_SIZE_MB}MB
                 </p>
 
                 {/* Design Notes Textarea */}
@@ -997,7 +1270,9 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   rows={2}
                   value={designNotes}
                   onChange={(e) => setDesignNotes(e.target.value)}
-                  placeholder="Design notes or special instructions..."
+                  placeholder={isSocialService
+                    ? 'Project brief: business name, offer details, brand colors, target audience, or reference links...'
+                    : 'Design notes or special instructions (e.g., color preferences, size, text changes)...'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-[13.5px] font-medium text-slate-800 bg-white focus:outline-none focus:border-[#025afc] resize-none"
                 />
               </div>
@@ -1070,14 +1345,84 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 </div>
               </div>
 
+              {/* DESIGN GUIDELINES CONFIRMATION CHECKBOX */}
+              <div
+                id="design-guidelines-confirm-box"
+                className={`rounded-xl p-4 border-2 transition-all ${designGuidelinesConfirmed
+                  ? 'bg-emerald-50/80 border-emerald-400'
+                  : showGuidelinesConfirmError
+                    ? 'bg-rose-50 border-rose-400'
+                    : 'bg-slate-50 border-slate-200 hover:border-blue-300'
+                  }`}
+              >
+                <label className="flex items-start gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={designGuidelinesConfirmed}
+                    onChange={(e) => {
+                      setDesignGuidelinesConfirmed(e.target.checked);
+                      if (e.target.checked) setShowGuidelinesConfirmError(false);
+                    }}
+                    className="sr-only"
+                  />
+                  <span
+                    className={`mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${designGuidelinesConfirmed
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'bg-white border-slate-400 text-transparent'
+                      }`}
+                  >
+                    <FiCheck className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="space-y-1 flex-1">
+                    <span className={`text-[13.5px] font-bold block leading-snug ${designGuidelinesConfirmed ? 'text-emerald-950' : 'text-slate-900'}`}>
+                      {isSocialService
+                        ? 'I confirm the service requirements & deliverables are ready'
+                        : 'I confirm that my design is checked & OK for printing'}
+                    </span>
+                    <span className="text-[12px] text-slate-600 font-medium block leading-relaxed">
+                      {isSocialService ? (
+                        <>I have reviewed the service deliverables, turnaround time, and pricing details before placing this order.</>
+                      ) : (
+                        <>
+                          I have reviewed the{' '}
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              setOpenAccordion('guidelines');
+                              const el = document.getElementById('design-guidelines-accordion');
+                              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }}
+                            className="text-[#025afc] underline font-bold bg-transparent border-none p-0 cursor-pointer"
+                          >
+                            Design Guidelines
+                          </button>{' '}
+                          and approve this artwork to be printed as submitted.
+                        </>
+                      )}
+                    </span>
+                    {showGuidelinesConfirmError && !designGuidelinesConfirmed && (
+                      <span className="text-[12px] font-bold text-rose-600 block pt-0.5">
+                        {isSocialService
+                          ? 'Please check this box to confirm your service order before adding to cart.'
+                          : 'Please check this box to confirm your design before adding to cart.'}
+                      </span>
+                    )}
+                  </div>
+                </label>
+              </div>
+
               {/* ADD TO CART MAIN BUTTON */}
               <div>
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-[15px] uppercase tracking-wider shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all border-none active:scale-[0.99]"
+                  disabled={uploadingFront || uploadingBack}
+                  className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] disabled:opacity-60 text-white font-bold text-[15px] uppercase tracking-wider shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all border-none active:scale-[0.99]"
                 >
-                  {addedSuccess ? (
+                  {uploadingFront || uploadingBack ? (
+                    <>Uploading Design File...</>
+                  ) : addedSuccess ? (
                     <>
                       <FiCheckCircle className="w-5 h-5 text-white" /> Added to Cart!
                     </>
@@ -1107,11 +1452,16 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                 </div>
               )}
 
-              {/* DISPATCH & WHATSAPP SUPPORT LINES */}
+              {/* DISPATCH / DELIVERY & WHATSAPP SUPPORT LINES */}
               <div className="space-y-2 text-[13px] font-bold text-slate-700 pt-0.5">
                 <div className="flex items-center gap-2">
                   <FiTruck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Dispatch: <strong className="text-slate-900">2-3 Working Days</strong></span>
+                  <span>
+                    {isSocialService ? 'Turnaround' : 'Dispatch'}:{' '}
+                    <strong className="text-slate-900">
+                      {isSocialService ? (product.deliveryTime || '24-48 Hours') : '2-3 Working Days'}
+                    </strong>
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-600">
                   <span className="text-[#25D366] font-bold">💬</span>
@@ -1163,19 +1513,25 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
               </div>
 
               {/* Design Guidelines (Dynamic Storefront Preflight Rules) */}
-              <div>
+              <div id="design-guidelines-accordion">
                 <button
                   type="button"
                   onClick={() => setOpenAccordion(openAccordion === 'guidelines' ? null : 'guidelines')}
                   className="w-full p-4 text-left font-bold text-slate-900 flex items-center justify-between cursor-pointer border-none bg-transparent hover:bg-slate-50 transition"
                 >
                   <span className="flex items-center gap-2">
-                    <FiCheckCircle className="w-4 h-4 text-[#025afc]" /> Design Guidelines
+                    <FiCheckCircle className={`w-4 h-4 ${designGuidelinesConfirmed ? 'text-emerald-600' : 'text-[#025afc]'}`} />
+                    <span>{isSocialService ? 'Service Brief & Guidelines' : 'Design Guidelines'}</span>
+                    {designGuidelinesConfirmed && (
+                      <span className="text-[10.5px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                        Confirmed
+                      </span>
+                    )}
                   </span>
                   {openAccordion === 'guidelines' ? <FiChevronUp className="w-4 h-4 text-slate-400" /> : <FiChevronDown className="w-4 h-4 text-slate-400" />}
                 </button>
                 {openAccordion === 'guidelines' && (
-                  <div className="p-4 pt-0 text-slate-600 text-[13px]">
+                  <div className="p-4 pt-0 text-slate-600 text-[13px] space-y-3">
                     <ul className="space-y-2 list-none p-0 m-0">
                       {guidelinesList.map((guideline, idx) => (
                         <li key={idx} className="flex items-start gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
@@ -1188,6 +1544,26 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                         </li>
                       ))}
                     </ul>
+
+                    <label className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors select-none ${designGuidelinesConfirmed ? 'bg-emerald-50 border-emerald-400 text-emerald-950' : 'bg-blue-50/60 border-blue-200 text-slate-800 hover:border-[#025afc]'}`}>
+                      <input
+                        type="checkbox"
+                        checked={designGuidelinesConfirmed}
+                        onChange={(e) => {
+                          setDesignGuidelinesConfirmed(e.target.checked);
+                          if (e.target.checked) setShowGuidelinesConfirmError(false);
+                        }}
+                        className="sr-only"
+                      />
+                      <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${designGuidelinesConfirmed ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-400 text-transparent'}`}>
+                        <FiCheck className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="font-bold text-[13px]">
+                        {isSocialService
+                          ? 'OK, I confirm the service brief and deliverables are ready to proceed.'
+                          : 'OK, I confirm my design follows all guidelines and is ready to print.'}
+                      </span>
+                    </label>
                   </div>
                 )}
               </div>

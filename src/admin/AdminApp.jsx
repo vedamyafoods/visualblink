@@ -8,6 +8,7 @@ import { DashboardOverview } from './components/dashboard/DashboardOverview';
 import { OrderPipelineHub } from './components/orders/OrderPipelineHub';
 import { DesignTicketDesk } from './components/design_desk/DesignTicketDesk';
 import { ProductCatalogManager } from './components/catalog/ProductCatalogManager';
+import { SocialMediaServicesManager } from './components/social_media/SocialMediaServicesManager';
 import { PrintOptionsMatrixManager } from './components/catalog/PrintOptionsMatrixManager';
 import { CategoryManager } from './components/catalog/CategoryManager';
 import { PricingEngineManager } from './components/pricing/PricingEngineManager';
@@ -36,6 +37,8 @@ const AdminContent = ({ onSwitchToWebsite }) => {
       //   return <DesignTicketDesk />;
       case 'catalog':
         return <ProductCatalogManager />;
+      case 'social_media':
+        return <SocialMediaServicesManager />;
       // case 'print_matrix':
       //   return <PrintOptionsMatrixManager />;
       // case 'category_manager':

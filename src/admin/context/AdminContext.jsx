@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { triggerExpiredArtworkCleanup } from '../../services/cloudinary';
 import {
   INITIAL_PRICING_RULES,
   INITIAL_CLOUDINARY_MEDIA,
@@ -20,6 +21,9 @@ import {
   saveCatalogOptionsToFirestore,
   subscribeToMegamenuCategories,
   saveMegamenuCategoriesToFirestore,
+  subscribeToSocialMediaServices,
+  saveSocialMediaServiceToFirestore,
+  deleteSocialMediaServiceFromFirestore,
   DEFAULT_HOMEPAGE_SETTINGS,
   DEFAULT_CATALOG_OPTIONS,
   DEFAULT_MEGAMENU_CATEGORIES
@@ -66,6 +70,7 @@ export const AdminProvider = ({ children }) => {
   const [allOrdersRaw, setAllOrdersRaw] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [products, setProducts] = useState([]);
+  const [socialMediaServices, setSocialMediaServices] = useState([]);
   const [designRequests, setDesignRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [pricingRules, setPricingRules] = useState(INITIAL_PRICING_RULES);
@@ -121,6 +126,20 @@ export const AdminProvider = ({ children }) => {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Trigger 7-day large artwork auto-cleanup at most once every 6 hours when Admin opens panel
+  useEffect(() => {
+    try {
+      const lastRun = Number(localStorage.getItem('vb_artwork_cleanup_last_run') || 0);
+      const sixHoursMs = 6 * 60 * 60 * 1000;
+      if (Date.now() - lastRun > sixHoursMs) {
+        localStorage.setItem('vb_artwork_cleanup_last_run', String(Date.now()));
+        triggerExpiredArtworkCleanup();
+      }
+    } catch {
+      triggerExpiredArtworkCleanup();
+    }
+  }, []);
 
   // Firebase Real-time Firestore Listeners
   useEffect(() => {
@@ -182,6 +201,10 @@ export const AdminProvider = ({ children }) => {
       }
     });
 
+    const unsubscribeSocialServices = subscribeToSocialMediaServices((servicesList) => {
+      setSocialMediaServices(servicesList || []);
+    });
+
     return () => {
       unsubscribeOrders();
       unsubscribeProducts();
@@ -189,6 +212,7 @@ export const AdminProvider = ({ children }) => {
       unsubscribeHomepage();
       unsubscribeCatalogOptions();
       unsubscribeMegamenu();
+      unsubscribeSocialServices();
     };
   }, []);
 
@@ -294,6 +318,17 @@ export const AdminProvider = ({ children }) => {
     setProducts(prev => prev.filter(p => p.id !== productId));
   };
 
+  // Save or Update Social Media / Digital Service in Firestore
+  const saveSocialMediaService = async (serviceData) => {
+    await saveSocialMediaServiceToFirestore(serviceData);
+  };
+
+  // Remove Social Media / Digital Service from Firestore
+  const removeSocialMediaService = async (serviceId) => {
+    await deleteSocialMediaServiceFromFirestore(serviceId);
+    setSocialMediaServices(prev => prev.filter(s => s.id !== serviceId));
+  };
+
   // Toggle B2B NET-15 Privilege
   const toggleB2BCredit = (customerId) => {
     setCustomers(prev =>
@@ -333,6 +368,9 @@ export const AdminProvider = ({ children }) => {
       products,
       saveProduct,
       removeProduct,
+      socialMediaServices,
+      saveSocialMediaService,
+      removeSocialMediaService,
       categories,
       addCategory,
       deleteCategory,

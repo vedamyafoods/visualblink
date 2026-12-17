@@ -32,6 +32,8 @@ export const AdminHeader = ({ onOpenMobileSidebar }) => {
       case 'orders': return 'Production Pipeline Hub';
       case 'design_desk': return 'Custom Design Request Desk';
       case 'catalog': return 'Product Catalog & Variant Matrix';
+      case 'social_media': return 'Social Media & Digital Services';
+      case 'homepage_customizer': return 'Homepage Studio & Navigation';
       case 'pricing': return 'Dynamic Pricing & GST Engine';
       case 'cloudinary': return 'Cloudinary Asset Library';
       case 'crm': return 'Customer Directory (CRM)';

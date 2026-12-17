@@ -68,9 +68,11 @@ function AppContent() {
         url.pathname = '/';
       }
 
-      // Reset search params to only include 'page' and explicit extraParams
+      // Reset search params; keep home URL clean without ?page=home
       url.search = '';
-      url.searchParams.set('page', page);
+      if (page && page !== 'home') {
+        url.searchParams.set('page', page);
+      }
 
       // Update additional query params if provided
       Object.entries(extraParams).forEach(([k, v]) => {
@@ -91,6 +93,17 @@ function AppContent() {
       window.dispatchEvent(new Event('urlchange'));
     } catch (e) { }
   };
+
+  // Strip legacy ?page=home from address bar if loaded directly
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('page') === 'home') {
+        url.searchParams.delete('page');
+        window.history.replaceState(null, '', url.toString());
+      }
+    } catch (e) { }
+  }, []);
 
   // Sync state on browser back/forward buttons (popstate, urlchange & hashchange)
   useEffect(() => {

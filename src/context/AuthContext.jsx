@@ -234,7 +234,13 @@ export const AuthProvider = ({ children }) => {
         image: product.image || (product.images && product.images[0]) || 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?q=80&w=600',
         artworkFiles: product.artworkFiles || [],
         artworkNotes: product.artworkNotes || '',
-        uploadedFile: product.artworkFiles && product.artworkFiles.length > 0 ? product.artworkFiles[0].fileName : null
+        designConfirmed: Boolean(product.designConfirmed),
+        designConfirmedAt: product.designConfirmedAt || null,
+        uploadedFile: product.artworkFiles && product.artworkFiles.length > 0
+          ? (typeof product.artworkFiles[0] === 'string'
+            ? product.artworkFiles[0]
+            : (product.artworkFiles[0].fileName || product.artworkFiles[0].originalFileName || null))
+          : null
       };
 
       const updatedCart = [newItem, ...prev];

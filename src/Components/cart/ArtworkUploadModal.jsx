@@ -113,7 +113,9 @@ export function ArtworkUploadModal({ isOpen, onClose, onConfirmUpload, productTi
           width: result.width,
           height: result.height,
           cloudinaryResourceType: result.cloudinaryResourceType,
-          uploadedAt: result.uploadedAt
+          uploadedAt: result.uploadedAt,
+          isLargeFile: result.isLargeFile || false,
+          expiresAt: result.expiresAt || null
         } : f));
       } else {
         throw new Error('Upload did not return secure URL');
@@ -178,7 +180,10 @@ export function ArtworkUploadModal({ isOpen, onClose, onConfirmUpload, productTi
         publicId: f.publicId,
         width: f.width || null,
         height: f.height || null,
-        uploadedAt: f.uploadedAt || new Date().toISOString()
+        cloudinaryResourceType: f.cloudinaryResourceType || 'raw',
+        uploadedAt: f.uploadedAt || new Date().toISOString(),
+        isLargeFile: Boolean(f.isLargeFile),
+        expiresAt: f.expiresAt || null
       })),
       artworkNotes: artworkNotes
     });

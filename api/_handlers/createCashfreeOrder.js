@@ -93,13 +93,16 @@ export default async function handler(req, res) {
         sides: item.sides || item.selectedOptions?.sides || '',
         corners: item.corners || item.selectedOptions?.corners || '',
         selectedOptions: item.selectedOptions || {},
+        serviceBreakdown: item.serviceBreakdown || [],
         variant: item.variant || '',
         quantity: requestedQty,
         unitPrice,
         totalPrice: itemTotal,
         paymentPolicy,
         artworkFiles: item.artworkFiles || [],
-        artworkNotes: item.artworkNotes || ''
+        artworkNotes: item.artworkNotes || '',
+        designConfirmed: Boolean(item.designConfirmed),
+        designConfirmedAt: item.designConfirmedAt || null
       });
     }
 

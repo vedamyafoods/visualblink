@@ -26,7 +26,7 @@ import {
   FiLayers
 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { subscribeToProducts, subscribeToMegamenuCategories } from '../services/firebase'
+import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices } from '../services/firebase'
 import { ProductDetailPage } from './ProductDetailPage'
 
 const createSlug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -69,25 +69,31 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
   const [selectedOrientation, setSelectedOrientation] = useState('All');
   const [selectedPaperSize, setSelectedPaperSize] = useState('All');
   const [minPrice, setMinPrice] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(3000);
+  const [maxPrice, setMaxPrice] = useState(25000);
   const [sortBy, setSortBy] = useState('featured');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   const [selectedProduct, setSelectedProductState] = useState(null);
 
-  // Real-time Products State from Firestore
+  // Real-time Products & Social Media Services State from Firestore
   const [liveProducts, setLiveProducts] = useState([])
+  const [liveSocialServices, setLiveSocialServices] = useState([])
   const [liveMegamenuCats, setLiveMegamenuCats] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
 
-  // Subscribe to live Firestore products
+  // Subscribe to live Firestore products & social media services
   useEffect(() => {
     let prodsUnsub;
+    let socialUnsub;
     let menuUnsub;
 
     prodsUnsub = subscribeToProducts((prods) => {
       setLiveProducts(prods || []);
       setLoadingProducts(false);
+    });
+
+    socialUnsub = subscribeToSocialMediaServices((services) => {
+      setLiveSocialServices(services || []);
     });
 
     menuUnsub = subscribeToMegamenuCategories((data) => {
@@ -96,9 +102,61 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
 
     return () => {
       if (prodsUnsub) prodsUnsub();
+      if (socialUnsub) socialUnsub();
       if (menuUnsub) menuUnsub();
     };
   }, []);
+
+  // Merge physical printing products with active Social Media & Digital services
+  const allCatalogItems = useMemo(() => {
+    const normalizedSocialServices = (liveSocialServices || [])
+      .filter((s) => s.active !== false)
+      .map((s) => {
+        const origPrice = Math.max(0, Number(s.price) || 0);
+        const finalP = Math.max(0, Number(s.finalPrice ?? origPrice) || 0);
+        const discountSavings = Math.max(0, Math.round((origPrice - finalP) * 100) / 100);
+        const primaryPlatform = s.platform || (Array.isArray(s.platforms) && s.platforms[0]) || '';
+        return {
+          ...s,
+          id: s.id,
+          title: s.title || s.name || 'Social Media Service',
+          name: s.name || s.title || 'Social Media Service',
+          slug: s.slug || createSlug(s.title || s.name),
+          isSocialService: true,
+          category: s.navigationMenuTitle || 'Digital Marketing',
+          subcategory: s.navigationSubmenuTitle || s.designType || 'Social Media Service',
+          navigationMenuId: s.navigationMenuId || 'digital_marketing',
+          navigationMenuTitle: s.navigationMenuTitle || 'Digital Marketing',
+          navigationSubmenuId: s.navigationSubmenuId || '',
+          navigationSubmenuTitle: s.navigationSubmenuTitle || '',
+          basePrice: finalP,
+          price: finalP,
+          originalPrice: origPrice,
+          discountValue: Number(s.discount) || 0,
+          discountType: s.discountType || 'percent',
+          discountSavings,
+          unit: 'service',
+          defaultOrderQuantity: 1,
+          minOrderQty: 1,
+          finish: primaryPlatform || s.designType || '',
+          turnaround: s.deliveryTime || '24-48 Hours',
+          tags: [
+            ...(Array.isArray(s.platforms) ? s.platforms : []),
+            s.platform,
+            s.designType,
+            s.navigationSubmenuTitle,
+            s.navigationMenuTitle,
+            s.deliveryTime,
+            'social media',
+            'social media marketing',
+          ].filter(Boolean),
+          images: Array.isArray(s.images) && s.images.length > 0 ? s.images : (s.image ? [s.image] : []),
+          image: s.image || (Array.isArray(s.images) ? s.images[0] : ''),
+        };
+      });
+
+    return [...(liveProducts || []), ...normalizedSocialServices];
+  }, [liveProducts, liveSocialServices]);
 
   // Listen & sync state automatically with URL searchParams (popstate, urlchange & hashchange)
   useEffect(() => {
@@ -118,7 +176,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       setSelectedSubcategory(subcat);
       setSelectedSubmenuState(sm);
 
-      const allProds = liveProducts;
+      const allProds = allCatalogItems;
       if (productSlugParam && allProds.length > 0) {
         const cleanParam = productSlugParam.toLowerCase().trim();
         const found = allProds.find(p => {
@@ -147,7 +205,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       window.removeEventListener('urlchange', handleUrlSync);
       window.removeEventListener('hashchange', handleUrlSync);
     };
-  }, [liveProducts]);
+  }, [allCatalogItems]);
 
   // Dynamic document title update for strong SEO
   useEffect(() => {
@@ -234,7 +292,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     setSelectedOrientation('All');
     setSelectedPaperSize('All');
     setMinPrice(0);
-    setMaxPrice(3000);
+    setMaxPrice(25000);
     setSortBy('featured');
     if (setCurrentPage) {
       setCurrentPage('products', {}, '#catalog');
@@ -272,7 +330,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
 
   const finishes = ['All', 'Spot UV', 'Metallic Foil', 'Soft-Touch Velvet', 'Die Cut', 'Textured Paper', 'Matte/Gloss', 'Vinyl Waterproof'];
 
-  const pool = liveProducts;
+  const pool = allCatalogItems;
 
   // Exact & Dynamic Navigation Header + Category Filtering
   const filteredProducts = pool.filter((p) => {
@@ -350,12 +408,15 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
         );
       } else {
         // Legacy product without submenu assignment: safe backward-compatible fallback
+        const subSearchPhrase = (activeSubObj?.search || activeSubSlug.replace(/-/g, ' ')).toLowerCase();
         matchesSubcategory = (
           createSlug(p.subcategory) === activeSubSlug ||
+          createSlug(p.category) === activeSubSlug ||
           (p.tags && Array.isArray(p.tags) && p.tags.some(t => createSlug(t) === activeSubSlug)) ||
-          (activeSubObj?.search && (
-            (p.title || '').toLowerCase().includes(activeSubObj.search.toLowerCase()) ||
-            (p.summary || '').toLowerCase().includes(activeSubObj.search.toLowerCase())
+          (p.searchAliases && Array.isArray(p.searchAliases) && p.searchAliases.some(a => a.toLowerCase().includes(subSearchPhrase))) ||
+          (subSearchPhrase && (
+            (p.title || '').toLowerCase().includes(subSearchPhrase) ||
+            (p.summary || '').toLowerCase().includes(subSearchPhrase)
           ))
         );
       }
@@ -366,9 +427,9 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       (p.finish || '').toLowerCase().includes(selectedFinish.toLowerCase()) ||
       (p.variants?.finishes && Array.isArray(p.variants.finishes) && p.variants.finishes.some(f => (f.name || f).toLowerCase().includes(selectedFinish.toLowerCase())));
 
-    // Price Matching
+    // Price Matching (25000 slider max acts as open-ended upper cap)
     const pPrice = Number(p.basePrice || p.price || 0);
-    const matchesPrice = pPrice >= minPrice && pPrice <= maxPrice;
+    const matchesPrice = pPrice >= minPrice && (maxPrice >= 25000 || pPrice <= maxPrice);
 
     // Search Query Matching with Smart Token & Subcategory Check
     const searchTrimmed = searchTerm.trim().toLowerCase();
@@ -417,25 +478,56 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     );
   }
 
+  const activeSubDisplayName = ((selectedSubmenu && selectedSubmenu !== 'All') || (selectedSubcategory && selectedSubcategory !== 'All'))
+    ? (activeNavMenu?.items?.find(i => i.id === selectedSubmenu || createSlug(i.name) === createSlug(selectedSubcategory))?.name ||
+      (selectedSubcategory !== 'All' ? selectedSubcategory.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : selectedSubmenu.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())))
+    : '';
+  const activeCatDisplayName = activeCategory !== 'All' ? activeCategory : (activeNavMenu?.title || '');
+  const bannerHeading = activeSubDisplayName || activeCatDisplayName || 'Full Print & Digital Catalog';
+
   return (
     <div className="min-h-screen bg-[#FAFBFD] font-sans text-[#0B1633] pb-24">
 
       {/* Hero Catalog Header Banner */}
-      <div className="bg-gradient-to-r from-[#07152F] via-[#0B1A3A] to-[#12264F] text-white py-12 sm:py-16 px-4 sm:px-8 border-b border-slate-800 shadow-lg relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#07152F] via-[#0B1A3A] to-[#12264F] text-white py-10 sm:py-14 px-4 sm:px-8 border-b border-slate-800 shadow-lg relative overflow-hidden">
         <div className="max-w-7xl mx-auto relative z-10 space-y-4">
-          <div className="flex items-center gap-2 text-[13px] font-bold text-slate-400">
-            <span>Home</span>
+          <div className="flex items-center gap-2 text-[13px] font-bold text-slate-400 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setCurrentPage && setCurrentPage('home')}
+              className="hover:text-white bg-transparent border-none p-0 text-slate-400 font-bold cursor-pointer"
+            >
+              Home
+            </button>
             <span>/</span>
-            <span className="text-[#025afc]">Shop Catalog</span>
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className={`bg-transparent border-none p-0 font-bold cursor-pointer ${!activeCatDisplayName && !activeSubDisplayName ? 'text-[#025afc]' : 'text-slate-300 hover:text-white'}`}
+            >
+              Shop Catalog
+            </button>
+            {activeCatDisplayName && (
+              <>
+                <span>/</span>
+                <span className={!activeSubDisplayName ? 'text-[#025afc]' : 'text-slate-300'}>{activeCatDisplayName}</span>
+              </>
+            )}
+            {activeSubDisplayName && (
+              <>
+                <span>/</span>
+                <span className="text-[#025afc]">{activeSubDisplayName}</span>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight">
-                Full Print & Packaging Catalog
+                {bannerHeading}
               </h1>
               <p className="text-slate-300 text-sm sm:text-base font-medium max-w-2xl mt-2">
-                Explore custom business cards, apparel, gifts, invitations, corporate swag & flex printing.
+                Explore custom printing, packaging, social media designs, marketing creatives &amp; business solutions.
               </p>
             </div>
 
@@ -648,15 +740,15 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
               <input
                 type="range"
                 min="0"
-                max="3000"
-                step="50"
+                max="25000"
+                step="500"
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(Number(e.target.value))}
                 className="w-full accent-[#025afc] cursor-pointer"
               />
               <div className="flex justify-between text-[11px] font-bold text-slate-500">
                 <span>₹0</span>
-                <span>₹3,000+</span>
+                <span>₹25,000+</span>
               </div>
             </div>
 
@@ -746,8 +838,13 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                         </div>
 
                         {/* Starting Price Badge */}
-                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#07152F]/90 backdrop-blur-xs text-white font-bold text-[11px] border border-white/20 shadow-2xs">
-                          From ₹{startingPrice}
+                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#07152F]/90 backdrop-blur-xs text-white font-bold text-[11px] border border-white/20 shadow-2xs flex items-center gap-1.5">
+                          {prod.isSocialService && prod.discountSavings > 0 && prod.discountValue > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9.5px] font-extrabold">
+                              {prod.discountType === 'flat' ? `₹${prod.discountValue} OFF` : `${prod.discountValue}% OFF`}
+                            </span>
+                          )}
+                          <span>{prod.isSocialService ? `₹${startingPrice}` : `From ₹${startingPrice}`}</span>
                         </div>
 
                         {/* Wishlist Toggle Button */}
@@ -795,9 +892,16 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
 
                           {/* Starting Price Row */}
                           <div className="pt-1 flex items-baseline justify-between gap-2">
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Starting</span>
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                {prod.isSocialService ? 'Price' : 'Starting'}
+                              </span>
                               <span className="text-lg font-bold text-[#025afc]">₹{startingPrice}</span>
+                              {prod.isSocialService && prod.discountSavings > 0 && Number(prod.originalPrice) > startingPrice && (
+                                <span className="text-xs font-semibold text-slate-400 line-through">
+                                  ₹{Number(prod.originalPrice)}
+                                </span>
+                              )}
                               <span className="text-[11.5px] font-semibold text-slate-500">/{unitSingular}</span>
                             </div>
                           </div>
@@ -810,7 +914,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                             onClick={() => setSelectedProduct(prod)}
                             className="w-full py-2.5 px-4 rounded-xl bg-[#07152F] hover:bg-[#025afc] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border-none cursor-pointer shadow-xs"
                           >
-                            Configure & Buy <FiArrowRight className="w-3.5 h-3.5" />
+                            {prod.isSocialService ? 'View & Order' : 'Configure & Buy'} <FiArrowRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>

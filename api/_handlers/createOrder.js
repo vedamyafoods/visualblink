@@ -128,11 +128,14 @@ export default async function handler(req, res) {
           corners: item.corners || item.selectedOptions?.corners || '',
           variant: item.variant || `Paper: ${item.paper || 'Standard'} | Finish: ${item.finish || 'Standard'} | Sides: ${item.sides || 'Single'}`,
           selectedOptions: item.selectedOptions || {},
+          serviceBreakdown: item.serviceBreakdown || [],
           quantity: requestedQty,
           unitPrice: actualUnitPrice,
           totalPrice: itemTotal,
           artworkFiles: item.artworkFiles || [],
-          artworkNotes: item.artworkNotes || ''
+          artworkNotes: item.artworkNotes || '',
+          designConfirmed: Boolean(item.designConfirmed),
+          designConfirmedAt: item.designConfirmedAt || null
         });
       }
 

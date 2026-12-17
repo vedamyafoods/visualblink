@@ -413,6 +413,87 @@ export const deleteProductFromFirestore = async (productId) => {
   }
 };
 
+// ── Social Media & Digital Services Firestore Operations ──
+const SOCIAL_SERVICES_LOCAL_KEY = 'visualblink_social_media_services';
+
+export const subscribeToSocialMediaServices = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(SOCIAL_SERVICES_LOCAL_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+      return [];
+    }
+  };
+
+  onUpdate(getLocal());
+
+  try {
+    const q = query(collection(db, 'social_media_services'));
+    return onSnapshot(q, (snapshot) => {
+      const services = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+      try {
+        localStorage.setItem(SOCIAL_SERVICES_LOCAL_KEY, JSON.stringify(services));
+      } catch (e) { }
+      onUpdate(services);
+    }, (err) => {
+      console.warn("Firestore social media services listener note:", err.message);
+      onUpdate(getLocal());
+    });
+  } catch (err) {
+    onUpdate(getLocal());
+    return () => { };
+  }
+};
+
+export const saveSocialMediaServiceToFirestore = async (serviceData) => {
+  const cleanPrice = Math.max(0, Number(serviceData.price) || 0);
+  const discountType = serviceData.discountType === 'flat' ? 'flat' : 'percent';
+  const rawDiscount = Math.max(0, Number(serviceData.discount) || 0);
+  const discountAmount = discountType === 'flat'
+    ? Math.min(cleanPrice, rawDiscount)
+    : Math.round((cleanPrice * Math.min(100, rawDiscount)) / 100);
+  const finalPrice = Math.max(0, Math.round((cleanPrice - discountAmount) * 100) / 100);
+
+  const payload = {
+    ...serviceData,
+    price: cleanPrice,
+    discount: rawDiscount,
+    discountType,
+    finalPrice,
+    slug: serviceData.slug || (serviceData.title || serviceData.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    active: serviceData.active !== false,
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    if (serviceData.id) {
+      const docRef = doc(db, 'social_media_services', String(serviceData.id));
+      await setDoc(docRef, payload, { merge: true });
+      return String(serviceData.id);
+    } else {
+      const docRef = await addDoc(collection(db, 'social_media_services'), {
+        ...payload,
+        createdAt: new Date().toISOString()
+      });
+      return docRef.id;
+    }
+  } catch (err) {
+    console.warn("Saving social media service note:", err.message);
+    return null;
+  }
+};
+
+export const deleteSocialMediaServiceFromFirestore = async (serviceId) => {
+  try {
+    await deleteDoc(doc(db, 'social_media_services', String(serviceId)));
+    return true;
+  } catch (err) {
+    console.warn("Deleting social media service note:", err.message);
+    return false;
+  }
+};
+
 export const updateOrderStatusInFirestore = async (orderId, newStatus) => {
   try {
     const orderRef = doc(db, 'orders', orderId);
@@ -879,75 +960,16 @@ export const saveCatalogOptionsToFirestore = async (optionsData) => {
 // ── Megamenu Categories & Subcategories Firestore Sync ──
 export const DEFAULT_MEGAMENU_CATEGORIES = [
   {
-    id: 'business-cards',
-    title: 'Business Cards',
-    badge: 'HOT',
-    categoryQuery: 'Business Cards',
-    iconName: 'FiCreditCard',
-    items: [
-      { id: 'standard-cards', name: 'Standard Cards', search: 'Standard Cards', tag: '350 GSM Matte/Gloss' },
-      { id: 'spot-uv-cards', name: 'Spot UV Cards', search: 'Spot UV Cards', tag: '3D Gloss Accent' },
-      { id: 'die-cut-cards', name: 'Die Cut Cards', search: 'Die Cut Cards', tag: 'Custom Shapes' },
-      { id: 'metallic-foil-cards', name: 'Metallic Foil Cards', search: 'Metallic Foil Cards', tag: 'Gold / Silver Foil' },
-      { id: 'soft-touch-velvet-cards', name: 'Soft-Touch Velvet Cards', search: 'Velvet Cards', tag: 'Silk Touch Premium' },
-      { id: 'luxury-thick-cards', name: 'Luxury Thick Cards', search: 'Thick Cards', tag: '400+ GSM Triplex' },
-    ]
-  },
-  {
-    id: 'apparel',
-    title: 'Apparel',
-    badge: 'NEW',
-    categoryQuery: 'Apparel',
-    iconName: 'FiShoppingBag',
-    items: [
-      { id: 't-shirts', name: 'T-Shirts', search: 'T-Shirts', tag: 'Round Neck Cotton' },
-      { id: 'polo-t-shirts', name: 'Polo T-Shirts', search: 'Corporate Collared' },
-      { id: 'hoodies', name: 'Hoodies', search: 'Winter Fleeced' },
-      { id: 'caps-hats', name: 'Caps & Hats', search: 'Caps & Hats', tag: 'Embroidered Branding' },
-      { id: 'custom-sweatshirts', name: 'Custom Sweatshirts', search: 'Sweatshirts', tag: 'Casual Premium' }
-    ]
-  },
-  {
-    id: 'gifts',
-    title: 'Gifts',
+    id: 'designing',
+    title: 'Designing',
     badge: 'POPULAR',
-    categoryQuery: 'Gifts',
-    iconName: 'FiGift',
+    categoryQuery: 'Designing',
+    iconName: 'FiPenTool',
     items: [
-      { id: 'mugs', name: 'Mugs', search: 'Mugs', tag: 'Ceramic Magic Mugs' },
-      { id: 'keychains-accessories', name: 'Keychains & Accessories', search: 'Keychains', tag: 'Metal & Acrylic' },
-      { id: 'frames-lamps', name: 'Frames & Lamps', search: 'Frames & Lamps', tag: 'LED Acrylic Light' },
-      { id: 'rakhi-2026', name: 'Rakhi 2026', search: 'Rakhi 2026', tag: 'Festive Special' },
-      { id: 'photo-books', name: 'Photo Books', search: 'Photo Books', tag: 'Hardcover Albums' },
-      { id: 'personalised-gifts', name: 'Personalised Gifts', search: 'Personalised Gifts', tag: 'Custom Keepsakes' }
-    ]
-  },
-  {
-    id: 'invitations',
-    title: 'Invitations',
-    badge: null,
-    categoryQuery: 'Invitations',
-    iconName: 'FiMail',
-    items: [
-      { id: 'wedding-cards', name: 'Wedding Cards', search: 'Wedding Cards', tag: 'Traditional & Foil' },
-      { id: 'birthday-cards', name: 'Birthday Cards', search: 'Birthday Cards', tag: 'Vibrant & Themed' },
-      { id: 'thank-you-cards', name: 'Thank You Cards', search: 'Thank You Cards', tag: 'Personalized Notes' },
-      { id: 'save-the-date', name: 'Save the Date', search: 'Save the Date', tag: 'Announcements' },
-      { id: 'envelope-seal-sets', name: 'Envelope & Seal Sets', search: 'Envelopes', tag: 'Custom Wax Seals' }
-    ]
-  },
-  {
-    id: 'corporate-gifting',
-    title: 'Corporate Gifting',
-    badge: 'TRENDING',
-    categoryQuery: 'Corporate Gifting',
-    iconName: 'FiBriefcase',
-    items: [
-      { id: 'id-cards-lanyards', name: 'ID Cards & Lanyards', search: 'ID Cards', tag: 'PVC Badges & Satin' },
-      { id: 'desk-calendars-diaries', name: 'Desk Calendars & Diaries', search: 'Calendars', tag: '365 Day Branding' },
-      { id: 'executive-box-kits', name: 'Executive Box Kits', search: 'Gift Kits', tag: 'Corporate Sets' },
-      { id: 'rubber-stamps-seals', name: 'Rubber Stamps & Seals', search: 'Stamps', tag: 'Self-Inking Laser' },
-      { id: 'corporate-drinkware', name: 'Corporate Drinkware', search: 'Drinkware', tag: 'Stainless Bottles' }
+      { id: 'social-media-design', name: 'Social Media Design', search: 'Social Media', tag: 'Posts, Stories & Creatives' },
+      { id: 'logo-brand-identity', name: 'Logo & Brand Identity', search: 'Logo Design', tag: 'Brand Guidelines' },
+      { id: 'packaging-label-design', name: 'Packaging & Label Design', search: 'Packaging Design', tag: 'Print-Ready Dielines' },
+      { id: 'brochure-flyer-design', name: 'Brochure & Flyer Design', search: 'Brochure Design', tag: 'Marketing Creatives' }
     ]
   },
   {
@@ -957,14 +979,80 @@ export const DEFAULT_MEGAMENU_CATEGORIES = [
     categoryQuery: 'Printing',
     iconName: 'FiPrinter',
     items: [
+      { id: 'business-cards', name: 'Business Cards', search: 'Business Cards', tag: '350-450 GSM Luxury' },
       { id: 'brochures-flyers', name: 'Brochures & Flyers', search: 'Brochures & Flyers', tag: 'Tri-fold & Pamphlets' },
       { id: 'banners-standees', name: 'Banners & Standees', search: 'Banners & Standees', tag: 'Flex & Roll-Up' },
       { id: 'stickers-labels', name: 'Stickers & Labels', search: 'Stickers & Labels', tag: 'Waterproof Vinyl' },
       { id: 'bill-books-ncr', name: 'Bill Books & NCR', search: 'Bill Books', tag: 'Carbonless Invoice' },
       { id: 'letterheads-stationery', name: 'Letterheads & Stationery', search: 'Letterheads', tag: 'Executive Papers' },
-      { id: 'booklets-catalogs', name: 'Booklets & Catalogs', search: 'Booklets', tag: 'Saddle Stitch / Bound' },
+      { id: 'apparel-merch', name: 'Apparel & Corporate Gifts', search: 'Apparel Gifts', tag: 'T-Shirts, Mugs & Kits' },
       { id: 'custom-packaging-boxes', name: 'Custom Packaging & Boxes', search: 'Packaging', tag: 'Product Cartons' }
     ]
+  },
+  {
+    id: 'digital-marketing',
+    title: 'Digital Marketing',
+    badge: 'HOT',
+    categoryQuery: 'Digital Marketing',
+    iconName: 'FiTrendingUp',
+    items: [
+      { id: 'social-media-marketing', name: 'Social Media Marketing', search: 'Social Media', tag: 'Instagram, FB & LinkedIn' },
+      { id: 'google-business', name: 'Google Business Profile', search: 'Google Business', tag: 'Local SEO & Maps' },
+      { id: 'whatsapp-marketing', name: 'WhatsApp Marketing', search: 'WhatsApp Marketing', tag: 'Bulk Campaigns & Automation' },
+      { id: 'meta-ads', name: 'Meta Ads Management', search: 'Meta Ads', tag: 'Lead & Sales Funnels' }
+    ]
+  },
+  {
+    id: 'video-ai-studio',
+    title: 'Video & AI Studio',
+    badge: 'NEW',
+    categoryQuery: 'Video & AI Studio',
+    iconName: 'FiVideo',
+    items: [
+      { id: 'reel-editing', name: 'Reel Editing', search: 'Reel Editing', tag: 'Short-Form Viral Reels' },
+      { id: 'promo-ad-videos', name: 'Promo & Ad Videos', search: 'Promo Video', tag: 'Motion Graphics' },
+      { id: 'ai-product-shoots', name: 'AI Product Shoots', search: 'AI Studio', tag: 'Studio Mockups' }
+    ]
+  },
+  {
+    id: 'website-business-setup',
+    title: 'Website & Business Setup',
+    badge: null,
+    categoryQuery: 'Website & Business Setup',
+    iconName: 'FiMonitor',
+    items: [
+      { id: 'website-development', name: 'Website Development', search: 'Website Development', tag: 'Business & Portfolio Sites' },
+      { id: 'ecommerce-store', name: 'E-Commerce Store Setup', search: 'Ecommerce', tag: 'Online Shop + Payments' },
+      { id: 'landing-pages', name: 'High-Converting Landing Pages', search: 'Landing Page', tag: 'Ad Funnels' }
+    ]
+  },
+  {
+    id: 'business-packages',
+    title: 'Business Packages',
+    badge: 'VALUE',
+    categoryQuery: 'Business Packages',
+    iconName: 'FiBarChart2',
+    items: [
+      { id: 'business-growth-kit', name: 'Business Growth Kit', search: 'Business Growth', tag: 'Print + Digital Combo' },
+      { id: 'startup-launch-kit', name: 'Startup Launch Kit', search: 'Startup Kit', tag: 'Logo + Cards + Social' }
+    ]
+  },
+  {
+    id: 'build-your-own-plan',
+    title: 'Build Your Own Plan',
+    badge: null,
+    categoryQuery: 'Build Your Own Plan',
+    iconName: 'FiGrid',
+    targetPage: 'quote',
+    items: []
+  },
+  {
+    id: 'offers',
+    title: 'Offers',
+    badge: 'DEALS',
+    categoryQuery: 'Offers',
+    iconName: 'FiGift',
+    items: []
   }
 ];
 

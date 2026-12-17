@@ -376,7 +376,10 @@ export function CheckoutPage({ setCurrentPage }) {
           unitPrice: item.unitPrice,
           totalPrice: item.totalPrice,
           artworkFiles: item.artworkFiles || [],
-          artworkNotes: item.artworkNotes || ''
+          artworkNotes: item.artworkNotes || '',
+          serviceBreakdown: item.serviceBreakdown || [],
+          designConfirmed: Boolean(item.designConfirmed),
+          designConfirmedAt: item.designConfirmedAt || null
         })),
         paymentMethod: paymentDetails.method,
         paymentStatus: paymentDetails.status,

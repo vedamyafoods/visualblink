@@ -20,7 +20,8 @@ import {
   ArrowLeftRight,
   X,
   LogOut,
-  CreditCard
+  CreditCard,
+  Share2
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -72,6 +73,13 @@ export const AdminSidebar = ({ onSwitchToWebsite, isMobileOpen, onCloseMobileSid
       group: "Catalog & Pricing",
       items: [
         { id: 'catalog', label: 'Product Catalog', icon: Package },
+        {
+          id: 'social_media',
+          label: 'Social Media & Digital',
+          icon: Share2,
+          badge: 'Services',
+          badgeColor: 'bg-purple-600 text-white'
+        },
         // Hiding legacy pages
         // { id: 'category_manager', label: 'Category & Subcategory Mgr', icon: Grid, badge: 'Live', badgeColor: 'bg-emerald-600 text-white' },
         // { id: 'print_matrix', label: 'Options & Finishes Matrix', icon: Layers, badge: 'Global', badgeColor: 'bg-blue-600 text-white' },

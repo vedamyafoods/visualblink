@@ -162,6 +162,11 @@ export const ensureCustomSections = (product) => {
     });
   }
 
+  // Social Media / Digital Services don't need a hardcoded printing fallback option
+  if (product?.isSocialService) {
+    return [];
+  }
+
   // If no sections generated, provide a default section
   if (sections.length === 0) {
     sections.push({

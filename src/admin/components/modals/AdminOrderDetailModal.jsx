@@ -20,9 +20,36 @@ import {
   Copy,
   Share2,
   Check,
-  Plus
+  Plus,
+  Trash2,
+  ShieldCheck,
+  MessageSquare
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import { deleteArtworkFromCloudinaryAndOrder, getCloudinaryDownloadUrl } from '../../../services/cloudinary';
+
+const getExpiryLabel = (art, orderCreatedAt) => {
+  if (!art || typeof art !== 'object') return null;
+  if (art.status === 'deleted') return { text: 'Deleted by Admin', tone: 'slate' };
+  if (art.status === 'auto_deleted_7d') return { text: 'Auto-deleted after 7 days', tone: 'amber' };
+
+  const sizeBytes = Number(art.fileSize || art.bytes || 0);
+  const isLarge = Boolean(art.isLargeFile) || sizeBytes > 10 * 1024 * 1024;
+  if (!isLarge && !art.expiresAt) return null;
+
+  const targetMs = art.expiresAt
+    ? new Date(art.expiresAt).getTime()
+    : (new Date(art.uploadedAt || orderCreatedAt || Date.now()).getTime() + 7 * 24 * 60 * 60 * 1000);
+  const diffMs = targetMs - Date.now();
+  if (Number.isNaN(diffMs)) return null;
+  if (diffMs <= 0) return { text: 'Pending auto-cleanup', tone: 'amber' };
+  const days = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+  const hours = Math.floor((diffMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+  return {
+    text: days > 0 ? `Auto-deletes in ${days}d ${hours}h` : `Auto-deletes in ${hours}h`,
+    tone: days <= 1 ? 'amber' : 'blue'
+  };
+};
 
 export const AdminOrderDetailModal = ({ isOpen, onClose, order }) => {
   const { updateOrderStatus, setActiveTab } = useAdmin();
@@ -30,33 +57,72 @@ export const AdminOrderDetailModal = ({ isOpen, onClose, order }) => {
   const [copiedLink, setCopiedLink] = useState('');
   const [linkResult, setLinkResult] = useState(null);
   const [modalFeedback, setModalFeedback] = useState('');
+  const [deletingKey, setDeletingKey] = useState(null);
+  const [deletedKeys, setDeletedKeys] = useState({});
 
   if (!isOpen || !order) return null;
 
   const currentStatus = order.status || order.production?.status || 'Payment Confirmed';
 
-  // Consolidate artwork files from order object
+  // Consolidate artwork files from order object (handles both objects and legacy string entries)
+  const normalizeArt = (f, sourceItemName = '') => {
+    if (typeof f === 'string') {
+      return { fileName: f, originalFileName: f, sourceItemName };
+    }
+    return { ...f, sourceItemName: f.sourceItemName || sourceItemName };
+  };
+
   let artworkFiles = [];
   if (order.artwork && Array.isArray(order.artwork) && order.artwork.length > 0) {
-    artworkFiles = order.artwork;
+    artworkFiles = order.artwork.map((f) => normalizeArt(f));
   } else if (order.artworkFiles && Array.isArray(order.artworkFiles) && order.artworkFiles.length > 0) {
-    artworkFiles = order.artworkFiles;
+    artworkFiles = order.artworkFiles.map((f) => normalizeArt(f));
   } else if (order.artworkFile) {
-    artworkFiles = [order.artworkFile];
+    artworkFiles = [normalizeArt(order.artworkFile)];
   }
 
   // Also check individual items for attached artwork files
   if (order.items && Array.isArray(order.items)) {
     order.items.forEach(item => {
       if (item.artworkFiles && Array.isArray(item.artworkFiles)) {
-        item.artworkFiles.forEach(f => {
-          if (!artworkFiles.some(existing => existing.secureUrl === f.secureUrl || existing.fileName === f.fileName)) {
+        item.artworkFiles.forEach(rawFile => {
+          const f = normalizeArt(rawFile, item.productName || item.name || '');
+          const exists = artworkFiles.some((existing) =>
+            (existing.publicId && f.publicId && existing.publicId === f.publicId) ||
+            (existing.secureUrl && f.secureUrl && existing.secureUrl === f.secureUrl) ||
+            (existing.fileName && f.fileName && existing.fileName === f.fileName)
+          );
+          if (!exists) {
             artworkFiles.push(f);
           }
         });
       }
     });
   }
+
+  const handleDeleteArtwork = async (art, idx) => {
+    const fileLabel = art.fileName || art.originalFileName || `Artwork #${idx + 1}`;
+    if (!window.confirm(`Delete "${fileLabel}" permanently from Cloudinary to save bandwidth & storage? This cannot be undone.`)) {
+      return;
+    }
+
+    const key = art.publicId || art.secureUrl || art.fileName || String(idx);
+    setDeletingKey(key);
+    try {
+      await deleteArtworkFromCloudinaryAndOrder({
+        publicId: art.publicId,
+        resourceType: art.cloudinaryResourceType || 'raw',
+        orderDocId: order.id,
+        fileUrl: art.secureUrl || art.url || art.previewUrl,
+        fileName: art.fileName || art.originalFileName
+      });
+      setDeletedKeys((prev) => ({ ...prev, [key]: true }));
+    } catch (err) {
+      alert(`Failed to delete file: ${err.message}`);
+    } finally {
+      setDeletingKey(null);
+    }
+  };
 
   const handleStatusChange = async (newStatus) => {
     await updateOrderStatus(order.id || order.orderId, newStatus);
@@ -168,11 +234,13 @@ export const AdminOrderDetailModal = ({ isOpen, onClose, order }) => {
 
           {/* Client Uploaded Documents & Artwork Files Section */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-blue-600" /> Client Uploaded Artwork Files ({artworkFiles.length})
               </h4>
-              <span className="text-[10px] text-slate-400 font-semibold">Cloudinary Preserved Original Files</span>
+              <span className="text-[11px] text-slate-500 font-semibold bg-slate-100 px-2.5 py-1 rounded-full">
+                CDR/PSD/AI up to 200MB • Large files auto-delete in 7 days
+              </span>
             </div>
 
             {artworkFiles.length === 0 ? (
@@ -180,43 +248,88 @@ export const AdminOrderDetailModal = ({ isOpen, onClose, order }) => {
                 No uploaded artwork files attached to this order.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {artworkFiles.map((art, idx) => {
-                  const url = art.secureUrl || art.url || art.previewUrl;
+                  const key = art.publicId || art.secureUrl || art.fileName || String(idx);
+                  const isLocallyDeleted = Boolean(deletedKeys[key]);
+                  const isDeleted = isLocallyDeleted || art.status === 'deleted' || art.status === 'auto_deleted_7d';
+                  const url = isDeleted ? null : (art.secureUrl || art.url || art.previewUrl);
+                  const downloadUrl = url ? getCloudinaryDownloadUrl(url, art.cloudinaryResourceType) : null;
                   const ext = (art.format || art.fileType || art.fileName || 'file').split('.').pop().toLowerCase();
                   const isImage = ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
+                  const expiryInfo = isLocallyDeleted
+                    ? { text: 'Deleted by Admin', tone: 'slate' }
+                    : getExpiryLabel(art, order.createdAt);
 
                   return (
-                    <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div key={idx} className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDeleted ? 'bg-slate-100/70 border-slate-200 opacity-75' : 'bg-slate-50 border-slate-200'}`}>
                       <div className="flex items-center gap-3 min-w-0">
                         {isImage && url ? (
                           <img src={url} alt="Artwork" className="w-12 h-12 object-cover rounded-lg border border-slate-200 shrink-0" />
                         ) : (
-                          <div className="w-12 h-12 rounded-lg bg-slate-900 text-white font-bold text-[14px] flex items-center justify-center uppercase shrink-0">
+                          <div className="w-12 h-12 rounded-lg bg-slate-900 text-white font-bold text-[12px] flex items-center justify-center uppercase shrink-0">
                             {ext}
                           </div>
                         )}
 
-                        <div className="min-w-0">
-                          <strong className="font-bold text-slate-900 truncate block text-[14px]">
-                            {art.fileName || art.originalFileName || `Artwork File #${idx + 1}`}
-                          </strong>
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            {art.fileSize ? `${(art.fileSize / (1024 * 1024)).toFixed(2)} MB` : 'Original Resolution'}
-                          </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <strong className="font-bold text-slate-900 truncate block text-[14px] max-w-[280px]">
+                              {art.fileName || art.originalFileName || `Artwork File #${idx + 1}`}
+                            </strong>
+                            {art.side && (
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-700">
+                                {art.side}
+                              </span>
+                            )}
+                            {art.sourceItemName && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 truncate max-w-[160px]">
+                                {art.sourceItemName}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 font-mono">
+                            <span>
+                              {art.fileSize ? `${(art.fileSize / (1024 * 1024)).toFixed(2)} MB` : 'Original File'}
+                            </span>
+                            {expiryInfo && (
+                              <span className={`px-2 py-0.5 rounded-full font-sans font-bold text-[10px] ${expiryInfo.tone === 'amber'
+                                ? 'bg-amber-100 text-amber-800'
+                                : expiryInfo.tone === 'blue'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-slate-200 text-slate-600'
+                                }`}>
+                                {expiryInfo.text}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {url && (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[14px] flex items-center gap-1 shrink-0 transition-colors shadow-2xs text-decoration-none"
-                        >
-                          <Download className="w-3.5 h-3.5" /> Download
-                        </a>
+                      {!isDeleted && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          {downloadUrl && (
+                            <a
+                              href={downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={art.originalFileName || art.fileName || true}
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[13px] flex items-center gap-1.5 transition-colors shadow-2xs text-decoration-none"
+                            >
+                              <Download className="w-3.5 h-3.5" /> Download
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            disabled={deletingKey === key}
+                            onClick={() => handleDeleteArtwork(art, idx)}
+                            className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[13px] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Delete file from Cloudinary to free storage & bandwidth"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{deletingKey === key ? 'Deleting...' : 'Delete'}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   );
@@ -225,24 +338,68 @@ export const AdminOrderDetailModal = ({ isOpen, onClose, order }) => {
             )}
           </div>
 
-          {/* Order Items Table & Pricing Summary */}
+          {/* Order Items Table, Selected Specs & Design Instructions */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
             <h4 className="font-bold text-sm text-slate-900 border-b border-slate-100 pb-3">
-              Order Items & Pricing Snapshot
+              Order Items, Specifications &amp; Design Instructions
             </h4>
 
             <div className="divide-y divide-slate-100">
-              {(order.items || []).map((item, idx) => (
-                <div key={idx} className="py-3 flex items-center justify-between">
-                  <div>
-                    <strong className="font-bold text-slate-900 block">{item.productName || item.name}</strong>
-                    <span className="text-slate-500 text-[14px] font-medium">{item.variant || 'Standard Spec'} • Qty: {item.quantity || item.qty} Pcs</span>
+              {(order.items || []).map((item, idx) => {
+                const optionEntries = Object.entries(item.selectedOptions || {}).filter(([_, val]) => val !== undefined && val !== null && val !== '');
+                return (
+                  <div key={idx} className="py-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <strong className="font-bold text-slate-900 text-[15px]">{item.productName || item.name}</strong>
+                          {item.designConfirmed && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-bold">
+                              <ShieldCheck className="w-3 h-3" /> Design OK Confirmed
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-slate-600 text-[13px] font-semibold block mt-0.5">
+                          Qty: {item.quantity || item.qty} • Unit Rate: ₹{Number(item.unitPrice || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <span className="font-bold text-slate-900 text-base shrink-0">
+                        ₹{(item.totalPrice || (item.unitPrice * (item.quantity || item.qty)) || 0).toLocaleString()}
+                      </span>
+                    </div>
+
+                    {/* All Configured Product Options */}
+                    {optionEntries.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {optionEntries.map(([optKey, optVal]) => (
+                          <span
+                            key={optKey}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] text-slate-700"
+                          >
+                            <span className="font-bold text-slate-500 uppercase text-[10px]">{optKey}:</span>
+                            <span className="font-bold text-slate-900">{String(optVal)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : item.variant ? (
+                      <p className="text-xs text-slate-500 font-medium m-0">{item.variant}</p>
+                    ) : null}
+
+                    {/* Customer's Design Notes / Special Instructions */}
+                    {item.artworkNotes && (
+                      <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[12.5px] text-amber-950 flex items-start gap-2">
+                        <MessageSquare className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold uppercase text-[10px] tracking-wider text-amber-700 block">
+                            Customer Design Instructions
+                          </span>
+                          <span className="font-medium whitespace-pre-wrap">{item.artworkNotes}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <span className="font-bold text-slate-900 text-sm">
-                    ₹{(item.totalPrice || (item.unitPrice * (item.quantity || item.qty)) || 0).toLocaleString()}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="pt-3 border-t border-slate-200 flex justify-end">

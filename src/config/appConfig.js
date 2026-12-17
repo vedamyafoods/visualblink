@@ -2,9 +2,11 @@
 
 export const APP_CONFIG = {
   // Artwork Upload Settings
-  MAX_ARTWORK_FILE_SIZE_MB: 100, // Configurable max file size limit
-  ALLOWED_ARTWORK_EXTENSIONS: ['jpg', 'jpeg', 'png', 'pdf', 'ai', 'psd', 'cdr'],
-  PREVIEWABLE_EXTENSIONS: ['jpg', 'jpeg', 'png', 'pdf'],
+  MAX_ARTWORK_FILE_SIZE_MB: 200, // Support large CDR, PSD, AI & print-ready files up to 200MB
+  LARGE_FILE_AUTO_DELETE_DAYS: 7,
+  LARGE_FILE_THRESHOLD_MB: 10,
+  ALLOWED_ARTWORK_EXTENSIONS: ['jpg', 'jpeg', 'png', 'pdf', 'ai', 'psd', 'cdr', 'svg', 'webp', 'zip'],
+  PREVIEWABLE_EXTENSIONS: ['jpg', 'jpeg', 'png', 'pdf', 'webp'],
 
   // Payment & COD Configuration
   WHATSAPP_NUMBER: "919669155225",
