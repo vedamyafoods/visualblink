@@ -516,13 +516,26 @@ export const DEFAULT_HOMEPAGE_SETTINGS = {
     headlineLine2: "Impact in Real Life.",
     description: "Premium printing and design solutions for businesses, events and everyday needs.",
     bannerImage: "/hero_banner.png",
-    badgeText: "Vibrant & Durable",
+    badgeText: "",
     productTitle: "Visual BLINK Print Studio",
     productSubtitle: "Turning your ideas into prints that people remember.",
     ratingText: "4.98 / 5.0 Rating",
     ratingSubtext: "From 50,000+ Verified Clients",
     primaryCtaText: "Explore Products",
     secondaryCtaText: "Get Custom Quote",
+    autoPlay: true,
+    autoPlayInterval: 4500,
+    slides: [
+      {
+        id: "hero_slide_1",
+        title: "VisualBlink Custom Printing & Branding",
+        image: "/hero_banner.png",
+        mobileImage: "",
+        linkUrl: "products",
+        badgeText: "",
+        active: true,
+      },
+    ],
   },
   categoriesSection: {
     badgeText: "OUR PRODUCTS",
@@ -1057,6 +1070,13 @@ export const DEFAULT_MEGAMENU_CATEGORIES = [
 ];
 
 const MEGAMENU_CATEGORIES_KEY = 'visualblink_megamenu_categories';
+const HEADER_NAV_CONFIG_KEY = 'visualblink_header_nav_config';
+
+export const DEFAULT_HEADER_NAV_CONFIG = {
+  showTemplatesLink: true,
+  templatesLabel: 'Templates',
+  moreLabel: '& More',
+};
 
 const normalizeCategoriesData = (cats) => {
   if (!Array.isArray(cats)) return DEFAULT_MEGAMENU_CATEGORIES;
@@ -1075,6 +1095,198 @@ const normalizeCategoriesData = (cats) => {
       items
     };
   });
+};
+
+export const subscribeToHeaderNavConfig = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(HEADER_NAV_CONFIG_KEY);
+      return stored ? { ...DEFAULT_HEADER_NAV_CONFIG, ...JSON.parse(stored) } : DEFAULT_HEADER_NAV_CONFIG;
+    } catch (e) {
+      return DEFAULT_HEADER_NAV_CONFIG;
+    }
+  };
+
+  onUpdate(getLocal());
+
+  try {
+    const docRef = doc(db, 'site_settings', 'megamenu_categories');
+    return onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists() && docSnap.data()?.navConfig) {
+        const merged = { ...DEFAULT_HEADER_NAV_CONFIG, ...docSnap.data().navConfig };
+        try {
+          localStorage.setItem(HEADER_NAV_CONFIG_KEY, JSON.stringify(merged));
+        } catch (e) { }
+        onUpdate(merged);
+      } else {
+        onUpdate(getLocal());
+      }
+    }, () => {
+      onUpdate(getLocal());
+    });
+  } catch (err) {
+    onUpdate(getLocal());
+    return () => { };
+  }
+};
+
+export const saveHeaderNavConfigToFirestore = async (navConfig) => {
+  const merged = { ...DEFAULT_HEADER_NAV_CONFIG, ...(navConfig || {}) };
+  try {
+    localStorage.setItem(HEADER_NAV_CONFIG_KEY, JSON.stringify(merged));
+    window.dispatchEvent(new Event('megamenu_categories_updated'));
+  } catch (e) { }
+
+  try {
+    const docRef = doc(db, 'site_settings', 'megamenu_categories');
+    await setDoc(docRef, {
+      navConfig: merged,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn("Saving header nav config note:", err.message);
+    return false;
+  }
+};
+
+// ── CDR & Design Templates Collection CRUD ──
+const TEMPLATES_KEY = 'visualblink_cdr_templates';
+
+const normalizeTemplateDoc = (data, idOverride) => {
+  const title = data?.title || data?.name || 'Untitled CDR Template';
+  const isFree = data?.isFree === true || Number(data?.price || 0) <= 0;
+  const price = isFree ? 0 : Math.max(0, Number(data?.price) || 0);
+  const originalPrice = Math.max(price, Number(data?.originalPrice) || price);
+  const discountPercent = (!isFree && originalPrice > price)
+    ? Math.round(((originalPrice - price) / originalPrice) * 100)
+    : 0;
+  const images = Array.isArray(data?.images) && data.images.length > 0
+    ? data.images
+    : (data?.image ? [data.image] : []);
+
+  return {
+    ...data,
+    id: idOverride || data?.id || `tpl_${Date.now()}`,
+    title,
+    name: title,
+    slug: data?.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    category: data?.category || 'Packaging',
+    isFree,
+    price,
+    originalPrice,
+    discountPercent,
+    images,
+    image: images[0] || '',
+    videoUrl: data?.videoUrl || '',
+    cdrFileUrl: data?.cdrFileUrl || '',
+    cdrFileName: data?.cdrFileName || '',
+    cdrFileSize: Number(data?.cdrFileSize) || 0,
+    fileType: data?.fileType || 'CDR, JPG, PDF, EPS',
+    dimension: data?.dimension || 'Scalable Vector',
+    fontUsed: data?.fontUsed || 'Editable Text',
+    designBy: data?.designBy || 'VisualBlink Studio',
+    publishedDate: data?.publishedDate || new Date().toISOString().slice(0, 10),
+    downloadsCount: Number(data?.downloadsCount ?? data?.totalSales ?? 0) || 0,
+    totalSales: Number(data?.totalSales ?? data?.downloadsCount ?? 0) || 0,
+    description: data?.description || '',
+    active: data?.active !== false,
+  };
+};
+
+export const subscribeToTemplates = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(TEMPLATES_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return Array.isArray(parsed) ? parsed.map((item) => normalizeTemplateDoc(item)) : [];
+      }
+    } catch (e) { }
+    return [];
+  };
+
+  onUpdate(getLocal());
+
+  try {
+    const colRef = collection(db, 'cdr_templates');
+    return onSnapshot(colRef, (snapshot) => {
+      const list = snapshot.docs.map((d) => normalizeTemplateDoc(d.data(), d.id));
+      try {
+        localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
+      } catch (e) { }
+      onUpdate(list);
+    }, (err) => {
+      console.warn('Templates subscription note:', err.message);
+      onUpdate(getLocal());
+    });
+  } catch (err) {
+    onUpdate(getLocal());
+    return () => { };
+  }
+};
+
+export const saveTemplateToFirestore = async (tplData) => {
+  const docId = tplData?.id || `tpl_${Date.now()}`;
+  const cleanDoc = normalizeTemplateDoc(tplData, docId);
+
+  try {
+    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
+    const idx = existing.findIndex((item) => item.id === docId);
+    if (idx >= 0) {
+      existing[idx] = { ...existing[idx], ...cleanDoc };
+    } else {
+      existing.unshift(cleanDoc);
+    }
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(existing));
+  } catch (e) { }
+
+  try {
+    const docRef = doc(db, 'cdr_templates', docId);
+    await setDoc(docRef, {
+      ...cleanDoc,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (err) {
+    console.warn('Saving template Firestore note:', err.message);
+  }
+
+  return cleanDoc;
+};
+
+export const deleteTemplateFromFirestore = async (tplId) => {
+  try {
+    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
+    const filtered = existing.filter((item) => item.id !== tplId);
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(filtered));
+  } catch (e) { }
+
+  try {
+    await deleteDoc(doc(db, 'cdr_templates', tplId));
+  } catch (err) {
+    console.warn('Deleting template Firestore note:', err.message);
+  }
+};
+
+export const incrementTemplateDownloadsInFirestore = async (tplId, currentCount = 0) => {
+  const nextCount = (Number(currentCount) || 0) + 1;
+  try {
+    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
+    const idx = existing.findIndex((item) => item.id === tplId);
+    if (idx >= 0) {
+      existing[idx] = { ...existing[idx], downloadsCount: nextCount, totalSales: nextCount };
+      localStorage.setItem(TEMPLATES_KEY, JSON.stringify(existing));
+    }
+  } catch (e) { }
+
+  try {
+    await setDoc(doc(db, 'cdr_templates', tplId), {
+      downloadsCount: nextCount,
+      totalSales: nextCount
+    }, { merge: true });
+  } catch (err) {
+    console.warn('Template count increment note:', err.message);
+  }
 };
 
 export const subscribeToMegamenuCategories = (onUpdate) => {

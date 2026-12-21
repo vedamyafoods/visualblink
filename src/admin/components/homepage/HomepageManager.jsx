@@ -24,6 +24,7 @@ import { BlogsManager } from './BlogsManager';
 import { HomepageCategoriesManager } from './HomepageCategoriesManager';
 import { MegamenuManager } from './MegamenuManager';
 import { PromoBannerSliderManager } from './PromoBannerSliderManager';
+import { HeroBannerSliderManager } from './HeroBannerSliderManager';
 
 export const HomepageManager = () => {
   const { homepageSettings, updateHomepageSettings } = useAdmin();
@@ -31,7 +32,6 @@ export const HomepageManager = () => {
   const [formData, setFormData] = useState(homepageSettings || {});
   const [activeTab, setActiveTab] = useState('navigation'); // 'hero', 'categories', 'navigation', 'preview'
   const [uploadingField, setUploadingField] = useState(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Sync state if context changes
@@ -40,38 +40,6 @@ export const HomepageManager = () => {
       setFormData(homepageSettings);
     }
   }, [homepageSettings]);
-
-  // Cloudinary image upload handler for single banner image with auto-sync and progress
-  const handleHeroImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingField('heroBanner');
-    setUploadProgress(0);
-    try {
-      const res = await uploadToCloudinary(file, 'homepage', (pct) => {
-        setUploadProgress(pct);
-      });
-      if (res && (res.secureUrl || res.url)) {
-        const uploadedUrl = res.secureUrl || res.url;
-        const newForm = {
-          ...formData,
-          hero: {
-            ...(formData.hero || {}),
-            bannerImage: uploadedUrl
-          }
-        };
-        setFormData(newForm);
-        // Automatically sync to Firestore & live website
-        await updateHomepageSettings(newForm);
-      }
-    } catch (err) {
-      console.warn("Hero image upload error:", err);
-    } finally {
-      setUploadingField(null);
-      setUploadProgress(0);
-      e.target.value = '';
-    }
-  };
 
   // Cloudinary image upload handler for category card images
   const handleCatImageUpload = async (e, catIndex) => {
@@ -180,7 +148,7 @@ export const HomepageManager = () => {
             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
             }`}
         >
-          <ImageIcon className="w-4 h-4" /> 1. Hero Banner Studio
+          <ImageIcon className="w-4 h-4" /> 1. Hero Banner Slider
         </button>
 
         <button
@@ -261,224 +229,17 @@ export const HomepageManager = () => {
         </button>
       </div>
 
-      {/* TAB 1: HERO BANNER STUDIO */}
+      {/* TAB 1: HERO BANNER SLIDER STUDIO */}
       {activeTab === 'hero' && (
-        <div className="space-y-6 animate-in fade-in duration-200">
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
-            <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider text-blue-600 flex items-center gap-2 border-b border-slate-100 pb-3">
-              <Type className="w-4 h-4" /> Main Hero Banner Copy & Headline Configuration
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[14px]">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Eyebrow Badge Text</label>
-                <input
-                  type="text"
-                  value={formData.hero?.eyebrowText || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, eyebrowText: e.target.value }
-                  })}
-                  placeholder="e.g. Enterprise Print & Packaging"
-                  className="w-full p-3 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Verified Quality Badge</label>
-                <input
-                  type="text"
-                  value={formData.hero?.badgeText || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, badgeText: e.target.value }
-                  })}
-                  placeholder="e.g. Verified High-Resolution Output"
-                  className="w-full p-3 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Headline Line 1</label>
-                <input
-                  type="text"
-                  value={formData.hero?.headlineLine1 || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, headlineLine1: e.target.value }
-                  })}
-                  placeholder="e.g. Print Your Imagination,"
-                  className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Headline Line 2 (Highlighted Orange)</label>
-                <input
-                  type="text"
-                  value={formData.hero?.headlineLine2 || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, headlineLine2: e.target.value }
-                  })}
-                  placeholder="e.g. Perfected."
-                  className="w-full p-3 rounded-xl border border-slate-200 font-bold text-[#025afc] focus:outline-none focus:border-[#025afc]"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Subheading / Description</label>
-                <textarea
-                  rows={3}
-                  value={formData.hero?.description || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, description: e.target.value }
-                  })}
-                  placeholder="Detailed value proposition..."
-                  className="w-full p-3 rounded-xl border border-slate-200 font-medium text-slate-800 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Primary Button Text</label>
-                <input
-                  type="text"
-                  value={formData.hero?.primaryCtaText || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, primaryCtaText: e.target.value }
-                  })}
-                  className="w-full p-3 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Secondary Button Text</label>
-                <input
-                  type="text"
-                  value={formData.hero?.secondaryCtaText || ''}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    hero: { ...formData.hero, secondaryCtaText: e.target.value }
-                  })}
-                  className="w-full p-3 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Cloudinary Hero Banner Image Upload Card */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-            <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider text-blue-600 flex items-center gap-2 border-b border-slate-100 pb-3">
-              <ImageIcon className="w-4 h-4" /> Cloudinary Hero Banner Showcase Image
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-              <div className="md:col-span-5 h-64 rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 relative shadow-md flex items-center justify-center">
-                {formData.hero?.bannerImage ? (
-                  <img
-                    src={formData.hero.bannerImage}
-                    alt="Hero Banner Preview"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-slate-500 text-sm font-semibold">No Image Uploaded</span>
-                )}
-                {uploadingField === 'heroBanner' && (
-                  <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 p-4">
-                    <div className="w-9 h-9 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs font-bold font-mono text-blue-300">{uploadProgress}% Uploaded</span>
-                    <div className="w-36 bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
-                      <div className="bg-gradient-to-r from-blue-500 to-[#6a32f0] h-2 rounded-full transition-all duration-200" style={{ width: `${uploadProgress}%` }} />
-                    </div>
-                  </div>
-                )}
-                <div className="absolute top-2 left-2 bg-slate-950/80 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/20">
-                  Live Banner Preview
-                </div>
-              </div>
-
-              <div className="md:col-span-7 space-y-4 text-[14px]">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Image Cloudinary URL</label>
-                  <input
-                    type="text"
-                    value={formData.hero?.bannerImage || ''}
-                    onChange={(e) => setFormData({
-                      ...formData,
-                      hero: { ...formData.hero, bannerImage: e.target.value }
-                    })}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="w-full p-3 rounded-xl border border-slate-200 font-mono text-[14px] text-slate-800 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-3">
-                    <label className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[14px] flex items-center gap-2 cursor-pointer transition shadow-md shadow-blue-500/20">
-                      <Upload className="w-4 h-4" />
-                      {uploadingField === 'heroBanner' ? `Uploading ${uploadProgress}%...` : 'Upload New Hero Banner Image'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleHeroImageUpload}
-                        disabled={uploadingField === 'heroBanner'}
-                        className="hidden"
-                      />
-                    </label>
-                    <span className="text-[10px] text-slate-400 font-medium">Direct Cloudinary CDN upload</span>
-                  </div>
-
-                  {uploadingField === 'heroBanner' && (
-                    <div className="w-full max-w-md bg-blue-50/80 rounded-xl p-3 border border-blue-200 space-y-1.5 animate-in fade-in">
-                      <div className="flex justify-between text-xs font-bold text-slate-700">
-                        <span className="flex items-center gap-1.5 text-blue-600">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Uploading to Cloudinary...
-                        </span>
-                        <span className="text-blue-600 font-mono text-sm">{uploadProgress}%</span>
-                      </div>
-                      <div className="w-full bg-blue-100 rounded-full h-2.5 overflow-hidden">
-                        <div
-                          className="bg-gradient-to-r from-blue-500 to-[#6a32f0] h-2.5 rounded-full transition-all duration-150"
-                          style={{ width: `${uploadProgress}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">Showcase Card Title</label>
-                    <input
-                      type="text"
-                      value={formData.hero?.productTitle || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        hero: { ...formData.hero, productTitle: e.target.value }
-                      })}
-                      className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">Showcase Card Subtitle</label>
-                    <input
-                      type="text"
-                      value={formData.hero?.productSubtitle || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        hero: { ...formData.hero, productSubtitle: e.target.value }
-                      })}
-                      className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <HeroBannerSliderManager
+          formData={formData}
+          setFormData={setFormData}
+          onSave={async (nextForm) => {
+            await updateHomepageSettings(nextForm);
+            setSaveSuccess(true);
+            setTimeout(() => setSaveSuccess(false), 3000);
+          }}
+        />
       )}
 
       {/* TAB 2: CATEGORY SECTION STUDIO */}
@@ -567,38 +328,23 @@ export const HomepageManager = () => {
               <span className="text-[14px] text-slate-400 font-mono">Real-time preview mode</span>
             </div>
 
-            {/* Mock Hero Section */}
-            <div className="bg-[#07152F] rounded-2xl p-6 border border-slate-800 space-y-6">
-              <span className="bg-[#025afc]/15 border border-[#025afc]/30 text-[#025afc] text-[10px] font-bold tracking-widest uppercase px-3 py-1 rounded-full inline-block">
-                {formData.hero?.eyebrowText}
-              </span>
-
-              <h1 className="text-3xl font-bold text-white leading-snug">
-                {formData.hero?.headlineLine1} <br />
-                <span className="text-[#025afc]">{formData.hero?.headlineLine2}</span>
-              </h1>
-
-              <p className="text-[14px] text-slate-400 max-w-xl">
-                {formData.hero?.description}
-              </p>
-
-              <div className="flex items-center gap-3">
-                <button type="button" className="px-5 py-2.5 rounded-xl bg-[#025afc] text-white font-bold text-[14px] border-none">
-                  {formData.hero?.primaryCtaText}
-                </button>
-                <button type="button" className="px-5 py-2.5 rounded-xl bg-white/10 text-white font-bold text-[14px] border border-white/20">
-                  {formData.hero?.secondaryCtaText}
-                </button>
-              </div>
-
-              {/* Showcase image mockup */}
-              <div className="mt-4 rounded-xl overflow-hidden h-48 border border-white/20 relative">
-                <img src={formData.hero?.bannerImage} alt="Hero showcase" className="w-full h-full object-cover" />
-                <div className="absolute bottom-2 left-2 bg-black/80 backdrop-blur-xs p-2 rounded-lg text-[10px]">
-                  <p className="font-bold text-white">{formData.hero?.productTitle}</p>
-                  <p className="text-slate-300">{formData.hero?.productSubtitle}</p>
+            {/* Mock Hero Banner Slider Section */}
+            <div className="rounded-2xl overflow-hidden h-56 border border-white/20 relative bg-slate-800">
+              <img
+                src={(formData.hero?.slides?.[0]?.image) || formData.hero?.bannerImage}
+                alt="Hero banner showcase"
+                className="w-full h-full object-cover"
+              />
+              {((formData.hero?.slides?.length || 1) > 1) && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 bg-black/40 px-2.5 py-1 rounded-full">
+                  {formData.hero.slides.map((s, idx) => (
+                    <span
+                      key={s.id || idx}
+                      className={`h-2 rounded-full ${idx === 0 ? 'w-5 bg-white' : 'w-2 bg-white/50'}`}
+                    />
+                  ))}
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Mock Categories Section */}

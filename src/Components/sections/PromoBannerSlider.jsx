@@ -44,19 +44,26 @@ export function PromoBannerSlider({ setCurrentPage }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [autoPlayInterval, setAutoPlayInterval] = useState(4500);
+  const [overlayMode, setOverlayMode] = useState('none'); // 'none' | 'subtle' | 'dark'
+  const [desktopHeight, setDesktopHeight] = useState(380);
+  const [mobileHeight, setMobileHeight] = useState(220);
   const timerRef = useRef(null);
 
   // Subscribe to live homepage settings from Firestore
   useEffect(() => {
     const unsub = subscribeToHomepageSettings((settings) => {
-      if (settings?.promoBannerSlider?.banners && settings.promoBannerSlider.banners.length > 0) {
-        setBanners(settings.promoBannerSlider.banners);
+      const cfg = settings?.promoBannerSlider;
+      if (cfg?.banners && cfg.banners.length > 0) {
+        setBanners(cfg.banners);
       } else {
         setBanners(DEFAULT_PROMO_BANNERS);
       }
-      if (settings?.promoBannerSlider?.autoPlayInterval) {
-        setAutoPlayInterval(Number(settings.promoBannerSlider.autoPlayInterval) || 4500);
+      if (cfg?.autoPlayInterval) {
+        setAutoPlayInterval(Number(cfg.autoPlayInterval) || 4500);
       }
+      setOverlayMode(cfg?.overlayMode || 'none');
+      setDesktopHeight(Math.max(160, Math.min(720, Number(cfg?.desktopHeight) || 380)));
+      setMobileHeight(Math.max(140, Math.min(540, Number(cfg?.mobileHeight) || 220)));
     });
     return () => unsub();
   }, []);
@@ -101,25 +108,45 @@ export function PromoBannerSlider({ setCurrentPage }) {
   };
 
   const currentBanner = banners[currentIndex] || banners[0] || DEFAULT_PROMO_BANNERS[0];
+  const hasOverlayContent = Boolean(
+    currentBanner?.badge?.trim() ||
+    currentBanner?.title?.trim() ||
+    currentBanner?.subtitle?.trim() ||
+    currentBanner?.ctaText?.trim() ||
+    currentBanner?.secondaryCtaText?.trim()
+  );
 
   return (
-    <section className="py-12 sm:py-16 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="py-6 sm:py-8 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
-        {/* Dark Slate Container matching exactly the original "LET'S CREATE TOGETHER" dimensions */}
+        {/* Dynamic Height & Controllable Overlay Banner Container */}
         <div
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
-          className="bg-[#0F172A] rounded-3xl relative overflow-hidden text-white shadow-2xl min-h-[360px] sm:min-h-[400px] lg:min-h-[440px] flex items-center group select-none"
+          onClick={() => {
+            if (!hasOverlayContent && currentBanner?.ctaLink) {
+              handleLink(currentBanner.ctaLink);
+            }
+          }}
+          style={{
+            '--promo-mob-h': `${mobileHeight}px`,
+            '--promo-desk-h': `${desktopHeight}px`
+          }}
+          className={`bg-slate-100 rounded-3xl relative overflow-hidden text-white shadow-lg min-h-[var(--promo-mob-h)] sm:min-h-[var(--promo-desk-h)] ${
+            !hasOverlayContent ? 'h-[var(--promo-mob-h)] sm:h-[var(--promo-desk-h)]' : ''
+          } flex items-center group select-none ${
+            !hasOverlayContent && currentBanner?.ctaLink ? 'cursor-pointer' : ''
+          }`}
         >
           {/* Animated Slide Background */}
           <AnimatePresence mode="wait">
             <motion.div
               key={currentBanner.id || currentIndex}
-              initial={{ opacity: 0, scale: 1.05 }}
+              initial={{ opacity: 0, scale: 1.02 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.65, ease: 'easeInOut' }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.55, ease: 'easeInOut' }}
               className="absolute inset-0"
             >
               <img
@@ -127,71 +154,90 @@ export function PromoBannerSlider({ setCurrentPage }) {
                 alt={currentBanner.title || 'VisualBlink Promo Banner'}
                 className="w-full h-full object-cover object-center"
               />
-              {/* Premium Gradient Overlay for Crystal Clear Readability */}
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/85 to-transparent sm:via-[#0F172A]/75 lg:to-slate-950/20" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-transparent to-transparent sm:hidden" />
+              {/* Controllable Overlay (off by default unless enabled in Admin Panel) */}
+              {overlayMode === 'subtle' && (
+                <div className="absolute inset-0 bg-slate-950/30 pointer-events-none" />
+              )}
+              {overlayMode === 'dark' && (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/85 to-transparent sm:via-[#0F172A]/75 lg:to-slate-950/20 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-transparent to-transparent sm:hidden pointer-events-none" />
+                </>
+              )}
             </motion.div>
           </AnimatePresence>
 
-          {/* Slide Content Layer */}
-          <div className="relative z-10 w-full p-8 sm:p-12 lg:p-16 max-w-3xl">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentBanner.id || currentIndex}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -14 }}
-                transition={{ duration: 0.45, ease: 'easeOut' }}
-                className="space-y-4"
-              >
-                {/* Eyebrow Badge */}
-                {currentBanner.badge && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12px] sm:text-[13px] font-bold tracking-widest uppercase text-blue-400 bg-blue-500/15 border border-blue-400/30 px-3 py-1 rounded-full backdrop-blur-md">
-                      {currentBanner.badge}
-                    </span>
-                    <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] inline-block rounded-full" />
-                  </div>
-                )}
-
-                {/* Main Headline */}
-                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-bold text-white leading-tight tracking-tight drop-shadow-md">
-                  {currentBanner.title}
-                </h2>
-
-                {/* Subtitle Description */}
-                {currentBanner.subtitle && (
-                  <p className="text-slate-200 text-[14.5px] sm:text-[16px] font-normal leading-relaxed max-w-xl drop-shadow-sm">
-                    {currentBanner.subtitle}
-                  </p>
-                )}
-
-                {/* Call-to-Action Buttons */}
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  {currentBanner.ctaText && (
-                    <button
-                      type="button"
-                      onClick={() => handleLink(currentBanner.ctaLink || 'products')}
-                      className="btn-gradient inline-flex items-center gap-2 font-bold text-[14px] sm:text-[15px] px-7 py-3.5 rounded-full shadow-lg cursor-pointer border-none group/btn transition-transform hover:scale-105"
-                    >
-                      <span>{currentBanner.ctaText}</span>
-                      <FiArrowRight className="w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
-                    </button>
+          {/* Slide Content Layer (only renders if slide has text/CTA content) */}
+          {hasOverlayContent && (
+            <div className="relative z-10 w-full p-6 sm:p-10 lg:p-14 max-w-3xl">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentBanner.id || currentIndex}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -14 }}
+                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                  className="space-y-4"
+                >
+                  {/* Eyebrow Badge */}
+                  {currentBanner.badge && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] sm:text-[13px] font-bold tracking-widest uppercase text-blue-400 bg-blue-500/15 border border-blue-400/30 px-3 py-1 rounded-full backdrop-blur-md">
+                        {currentBanner.badge}
+                      </span>
+                      <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] inline-block rounded-full" />
+                    </div>
                   )}
 
-                  {currentBanner.secondaryCtaText && (
-                    <button
-                      type="button"
-                      onClick={() => handleLink(currentBanner.secondaryCtaLink || 'products')}
-                      className="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white font-bold text-[14px] sm:text-[15px] px-6 py-3.5 rounded-full border border-white/20 backdrop-blur-md transition-all cursor-pointer"
-                    >
-                      {currentBanner.secondaryCtaText}
-                    </button>
+                  {/* Main Headline */}
+                  {currentBanner.title && (
+                    <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-bold text-white leading-tight tracking-tight drop-shadow-md">
+                      {currentBanner.title}
+                    </h2>
                   )}
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
+
+                  {/* Subtitle Description */}
+                  {currentBanner.subtitle && (
+                    <p className="text-slate-200 text-[14.5px] sm:text-[16px] font-normal leading-relaxed max-w-xl drop-shadow-sm">
+                      {currentBanner.subtitle}
+                    </p>
+                  )}
+
+                  {/* Call-to-Action Buttons */}
+                  {(currentBanner.ctaText || currentBanner.secondaryCtaText) && (
+                    <div className="flex flex-wrap items-center gap-4 pt-2">
+                      {currentBanner.ctaText && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleLink(currentBanner.ctaLink || 'products');
+                          }}
+                          className="btn-gradient inline-flex items-center gap-2 font-bold text-[14px] sm:text-[15px] px-7 py-3.5 rounded-full shadow-lg cursor-pointer border-none group/btn transition-transform hover:scale-105"
+                        >
+                          <span>{currentBanner.ctaText}</span>
+                          <FiArrowRight className="w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
+                        </button>
+                      )}
+
+                      {currentBanner.secondaryCtaText && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleLink(currentBanner.secondaryCtaLink || 'products');
+                          }}
+                          className="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white font-bold text-[14px] sm:text-[15px] px-6 py-3.5 rounded-full border border-white/20 backdrop-blur-md transition-all cursor-pointer"
+                        >
+                          {currentBanner.secondaryCtaText}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          )}
 
           {/* Left Arrow Button */}
           {banners.length > 1 && (

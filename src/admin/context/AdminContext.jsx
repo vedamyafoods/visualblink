@@ -24,6 +24,9 @@ import {
   subscribeToSocialMediaServices,
   saveSocialMediaServiceToFirestore,
   deleteSocialMediaServiceFromFirestore,
+  subscribeToTemplates,
+  saveTemplateToFirestore,
+  deleteTemplateFromFirestore,
   DEFAULT_HOMEPAGE_SETTINGS,
   DEFAULT_CATALOG_OPTIONS,
   DEFAULT_MEGAMENU_CATEGORIES
@@ -71,6 +74,7 @@ export const AdminProvider = ({ children }) => {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [products, setProducts] = useState([]);
   const [socialMediaServices, setSocialMediaServices] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [designRequests, setDesignRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [pricingRules, setPricingRules] = useState(INITIAL_PRICING_RULES);
@@ -205,6 +209,10 @@ export const AdminProvider = ({ children }) => {
       setSocialMediaServices(servicesList || []);
     });
 
+    const unsubscribeTemplates = subscribeToTemplates((tplList) => {
+      setTemplates(tplList || []);
+    });
+
     return () => {
       unsubscribeOrders();
       unsubscribeProducts();
@@ -213,6 +221,7 @@ export const AdminProvider = ({ children }) => {
       unsubscribeCatalogOptions();
       unsubscribeMegamenu();
       unsubscribeSocialServices();
+      unsubscribeTemplates();
     };
   }, []);
 
@@ -329,6 +338,17 @@ export const AdminProvider = ({ children }) => {
     setSocialMediaServices(prev => prev.filter(s => s.id !== serviceId));
   };
 
+  // Save or Update CDR Template in Firestore
+  const saveTemplate = async (tplData) => {
+    await saveTemplateToFirestore(tplData);
+  };
+
+  // Remove CDR Template from Firestore
+  const removeTemplate = async (tplId) => {
+    await deleteTemplateFromFirestore(tplId);
+    setTemplates(prev => prev.filter(t => t.id !== tplId));
+  };
+
   // Toggle B2B NET-15 Privilege
   const toggleB2BCredit = (customerId) => {
     setCustomers(prev =>
@@ -371,6 +391,9 @@ export const AdminProvider = ({ children }) => {
       socialMediaServices,
       saveSocialMediaService,
       removeSocialMediaService,
+      templates,
+      saveTemplate,
+      removeTemplate,
       categories,
       addCategory,
       deleteCategory,

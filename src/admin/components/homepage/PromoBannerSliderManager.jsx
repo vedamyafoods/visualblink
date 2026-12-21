@@ -25,17 +25,27 @@ export const PromoBannerSliderManager = ({ formData, setFormData, onSave, isSavi
     ? sliderConfig.banners
     : DEFAULT_PROMO_BANNERS;
   const autoPlayInterval = sliderConfig.autoPlayInterval || 4500;
+  const overlayMode = sliderConfig.overlayMode || 'none';
+  const desktopHeight = Number(sliderConfig.desktopHeight) || 380;
+  const mobileHeight = Number(sliderConfig.mobileHeight) || 220;
 
-  const updateBanners = (newBanners) => {
+  const updateSliderSettings = (patch) => {
     setFormData(prev => ({
       ...prev,
       promoBannerSlider: {
         ...(prev.promoBannerSlider || {}),
         enabled: true,
         autoPlayInterval,
-        banners: newBanners
+        overlayMode,
+        desktopHeight,
+        mobileHeight,
+        ...patch
       }
     }));
+  };
+
+  const updateBanners = (newBanners) => {
+    updateSliderSettings({ banners: newBanners });
   };
 
   const updateBannerField = (index, field, value) => {
@@ -169,6 +179,85 @@ export const PromoBannerSliderManager = ({ formData, setFormData, onSave, isSavi
         </div>
       </div>
 
+      {/* Overlay & Height Customization Card */}
+      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label className="block font-bold text-slate-700 text-[11px] uppercase tracking-wider mb-1.5">
+            Black Overlay Mode
+          </label>
+          <select
+            value={overlayMode}
+            onChange={(e) => updateSliderSettings({ overlayMode: e.target.value })}
+            className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[12.5px] text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+          >
+            <option value="none">None (Clean Pure Banner — Default)</option>
+            <option value="subtle">Subtle Dark Tint (30%)</option>
+            <option value="dark">Strong Dark Gradient (For Text)</option>
+          </select>
+          <p className="text-[11px] text-slate-400 font-medium mt-1 mb-0">
+            Default overlay off hai — image pure aur clean dikhegi.
+          </p>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-700 text-[11px] uppercase tracking-wider mb-1.5">
+            Desktop Banner Height (px)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min="160"
+              max="720"
+              step="10"
+              value={desktopHeight}
+              onChange={(e) => updateSliderSettings({ desktopHeight: Math.max(160, Math.min(720, Number(e.target.value) || 380)) })}
+              className="w-24 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[13px] text-blue-700 text-center focus:outline-none focus:border-blue-500"
+            />
+            <div className="flex flex-wrap gap-1">
+              {[280, 340, 380, 440].map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => updateSliderSettings({ desktopHeight: h })}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${desktopHeight === h ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                >
+                  {h}px
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-700 text-[11px] uppercase tracking-wider mb-1.5">
+            Mobile Banner Height (px)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min="140"
+              max="540"
+              step="10"
+              value={mobileHeight}
+              onChange={(e) => updateSliderSettings({ mobileHeight: Math.max(140, Math.min(540, Number(e.target.value) || 220)) })}
+              className="w-24 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[13px] text-purple-700 text-center focus:outline-none focus:border-purple-500"
+            />
+            <div className="flex flex-wrap gap-1">
+              {[180, 220, 260, 320].map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => updateSliderSettings({ mobileHeight: h })}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${mobileHeight === h ? 'bg-purple-600 text-white border-purple-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                >
+                  {h}px
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Live Visual Preview Card */}
       <div className="bg-slate-900 p-4 sm:p-6 rounded-3xl shadow-xl text-white space-y-3">
         <div className="flex items-center justify-between text-xs text-slate-400 font-semibold px-1">
@@ -189,13 +278,21 @@ export const PromoBannerSliderManager = ({ formData, setFormData, onSave, isSavi
         </div>
 
         {/* Scaled Preview Frame */}
-        <div className="relative rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[300px] flex items-center bg-[#0F172A] border border-slate-800">
+        <div
+          style={{ height: `${Math.min(420, Math.round(desktopHeight * 0.78))}px` }}
+          className="relative rounded-2xl overflow-hidden flex items-center bg-slate-900 border border-slate-800 transition-all"
+        >
           <img
             src={activePreview.image || 'https://images.unsplash.com/photo-1589330694653-ded6df03f754?auto=format&fit=crop&q=80&w=1600'}
             alt="Preview"
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/85 to-transparent sm:via-[#0F172A]/70" />
+          {overlayMode === 'subtle' && (
+            <div className="absolute inset-0 bg-slate-950/30" />
+          )}
+          {overlayMode === 'dark' && (
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/85 to-transparent sm:via-[#0F172A]/70" />
+          )}
 
           <div className="relative z-10 p-6 sm:p-10 max-w-xl space-y-2.5">
             {activePreview.badge && (

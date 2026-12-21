@@ -48,7 +48,7 @@ export function CredentialsBanner() {
 
   return (
     <section className="py-12 bg-[#0b1426] text-white font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {credentials.map((cred) => (
             <div key={cred.id} className="flex items-center gap-4 text-left">

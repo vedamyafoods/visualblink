@@ -28,14 +28,15 @@ export const DynamicStorefrontForm = ({
               </div>
             )}
 
-            {/* Section Fields Rendered in Structured Vertical Stack */}
-            <div className="space-y-4">
+            {/* Section Fields Rendered in 2-Column Responsive Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 items-start">
               {activeFields.map((field, fIdx) => {
                 const fieldId = field.id || `f_${fIdx}`;
                 const currentValue = formValues[fieldId] !== undefined ? formValues[fieldId] : (field.defaultValue || '');
+                const isWideControl = ['radio', 'checkbox', 'orientation'].includes(field.type);
 
                 return (
-                  <div key={fieldId} className="space-y-1.5">
+                  <div key={fieldId} className={`space-y-1.5 ${isWideControl ? 'sm:col-span-2' : ''}`}>
                     {/* Field Label / Title */}
                     <div className="flex items-center justify-between">
                       <label className="block text-[13.5px] font-bold text-slate-800">

@@ -21,7 +21,8 @@ import {
   X,
   LogOut,
   CreditCard,
-  Share2
+  Share2,
+  FileCode
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -79,6 +80,13 @@ export const AdminSidebar = ({ onSwitchToWebsite, isMobileOpen, onCloseMobileSid
           icon: Share2,
           badge: 'Services',
           badgeColor: 'bg-purple-600 text-white'
+        },
+        {
+          id: 'templates',
+          label: 'Templates',
+          icon: FileCode,
+          badge: 'CDR Files',
+          badgeColor: 'bg-emerald-600 text-white'
         },
         // Hiding legacy pages
         // { id: 'category_manager', label: 'Category & Subcategory Mgr', icon: Grid, badge: 'Live', badgeColor: 'bg-emerald-600 text-white' },

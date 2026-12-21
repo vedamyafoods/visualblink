@@ -489,8 +489,8 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     <div className="min-h-screen bg-[#FAFBFD] font-sans text-[#0B1633] pb-24">
 
       {/* Hero Catalog Header Banner */}
-      <div className="bg-gradient-to-r from-[#07152F] via-[#0B1A3A] to-[#12264F] text-white py-10 sm:py-14 px-4 sm:px-8 border-b border-slate-800 shadow-lg relative overflow-hidden">
-        <div className="max-w-7xl mx-auto relative z-10 space-y-4">
+      <div className="bg-gradient-to-r from-[#07152F] via-[#0B1A3A] to-[#12264F] text-white py-10 sm:py-14 border-b border-slate-800 shadow-lg relative overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 relative z-10 space-y-4">
           <div className="flex items-center gap-2 text-[13px] font-bold text-slate-400 flex-wrap">
             <button
               type="button"
@@ -566,7 +566,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       </div>
 
       {/* Catalog Main Layout */}
-      <div id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+      <div id="catalog" className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-6 sm:py-10 space-y-6">
 
         {/* Results Bar & Active Filter Chips */}
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">

@@ -647,8 +647,8 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
     <div className="bg-white font-sans min-h-screen text-slate-900 pb-20 w-full overflow-x-clip">
 
       {/* Top Breadcrumb Header Bar */}
-      <div className="bg-slate-50 border-b border-slate-200 py-3.5 px-4 sm:px-8 relative z-20 bg-white">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="bg-slate-50 border-b border-slate-200 py-3.5 relative z-20 bg-white">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-4">
           <button
             onClick={onBack}
             className="inline-flex items-center gap-2 text-[13.5px] font-bold text-slate-700 hover:text-[#025afc] transition cursor-pointer bg-transparent border-none"
@@ -667,7 +667,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
       </div>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-6 sm:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 
           {/* LEFT COLUMN: PRODUCT IMAGES & GALLERY (5 cols) - Sticky ONLY on desktop (lg:), scrolls normally on mobile */}
@@ -1579,7 +1579,7 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
       {/* DYNAMIC RELATED PRODUCTS SECTION (Matching Screenshot 3) */}
       {relatedProductsList.length > 0 && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 space-y-6">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 mt-12 space-y-6">
           <div className="border-t border-slate-200 pt-8">
             <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
               Related products

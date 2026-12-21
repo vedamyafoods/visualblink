@@ -30,7 +30,7 @@ export function CategoryNav({ setCurrentPage }) {
 
   return (
     <div className="bg-[#F9FAFB] py-4 border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* Clean White Rounded Card Container (No Scrollbar, 8-Grid on Desktop) */}
         <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xs p-2 sm:p-3 overflow-hidden no-scrollbar">

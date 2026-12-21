@@ -8,7 +8,7 @@ export function BulkOrderBanner({ setCurrentPage }) {
 
   return (
     <section className="py-10 bg-white font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
         {/* Rounded Beige Banner Box */}
         <div className="bg-[#FAF6F0] rounded-2xl border border-gray-150 p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-8">
 

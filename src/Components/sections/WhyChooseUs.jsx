@@ -26,11 +26,11 @@ export function WhyChooseUs() {
   ]
 
   return (
-    <section className="py-12 sm:py-16 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="py-8 sm:py-16 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* 4 Feature Columns with Pink Circular Badge Icons (Matching Screenshot 2) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-6">
           {features.map((f, i) => {
             const Icon = f.icon
             return (

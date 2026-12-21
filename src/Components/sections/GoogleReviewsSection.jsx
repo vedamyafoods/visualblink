@@ -5,8 +5,8 @@ export function GoogleReviewsSection({ reviews = [], avgRating = '5.0', totalRev
   if (!reviews || reviews.length === 0) return null;
 
   return (
-    <section className="bg-slate-50 py-12 px-4 sm:px-6 lg:px-8 border-t border-slate-200 mt-12">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <section className="bg-slate-50 py-12 border-t border-slate-200 mt-12">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 space-y-8">
 
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs">

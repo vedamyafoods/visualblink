@@ -107,8 +107,8 @@ export function HowItWorks() {
   }
 
   return (
-    <section className="py-16 sm:py-20 bg-[#FAFBFD] font-sans border-b border-[#E7EAF0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="py-10 sm:py-20 bg-[#FAFBFD] font-sans border-b border-[#E7EAF0]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* Section Header Matching Reference Image 100% */}
         <div className="text-center mb-16">
@@ -218,8 +218,8 @@ export function HowItWorks() {
         </div>
 
         {/* Bottom Trust Card Banner Matching Reference Image 100% */}
-        <div className="mt-16 max-w-5xl mx-auto bg-white rounded-2xl sm:rounded-full border border-[#E7EAF0] shadow-sm p-4 sm:p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 text-left sm:text-center lg:text-left">
+        <div className="mt-8 max-w-5xl mx-auto bg-white rounded-2xl sm:rounded-full border border-[#E7EAF0] shadow-sm p-4 sm:p-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 text-left sm:text-center lg:text-left">
 
             {/* Feature 1 */}
             <div className="flex items-center gap-3.5 justify-center py-2 sm:py-0 px-2">

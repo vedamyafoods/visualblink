@@ -18,9 +18,9 @@ export function HomePage({ setCurrentPage }) {
       </section>
 
       {/* 2. Category Nav Strip — Horizontal icon strip immediately under Hero */}
-      <section id="category-nav">
+      {/* <section id="category-nav">
         <CategoryNav setCurrentPage={setCurrentPage} />
-      </section>
+      </section> */}
 
       {/* 3. Shop by Category — 8 Product Cards Grid */}
       <section id="categories">

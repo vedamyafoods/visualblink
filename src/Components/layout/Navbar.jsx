@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react'
 import {
   FiMenu,
@@ -23,16 +24,41 @@ import {
   FiShare2,
   FiFilm,
   FiGlobe,
-  FiMessageCircle
+  FiMessageCircle,
+  FiLayout
 } from 'react-icons/fi'
-import { FaInstagram, FaWhatsapp, FaGoogle, FaMeta } from 'react-icons/fa6'
+
+import {
+  FaInstagram,
+  FaWhatsapp,
+  FaGoogle,
+  FaMeta
+} from 'react-icons/fa6'
+
 import { useAuth } from '../../context/AuthContext'
 import { SearchModal } from '../common/SearchModal'
-import { subscribeToMegamenuCategories, DEFAULT_MEGAMENU_CATEGORIES } from '../../services/firebase'
+
+import {
+  subscribeToMegamenuCategories,
+  subscribeToHeaderNavConfig,
+  DEFAULT_MEGAMENU_CATEGORIES,
+  DEFAULT_HEADER_NAV_CONFIG
+} from '../../services/firebase'
+
 import { BRANDING } from '../../config/branding'
 import { openWhatsApp } from '../../utils/whatsapp'
 
-const createSlug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+// ================= SLUG GENERATOR =================
+
+const createSlug = (str) =>
+  (str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+
+// ================= ICON COMPONENTS =================
 
 const ICON_COMPONENTS = {
   FiPenTool,
@@ -50,56 +76,145 @@ const ICON_COMPONENTS = {
   FiShare2
 }
 
+
+// ================= CATEGORY VISUALS =================
+
 const getCategoryVisual = (catData) => {
   const title = (catData?.title || '').toLowerCase()
   const iconName = catData?.iconName
 
   if (title.includes('design')) {
-    return { Icon: FiPenTool, bg: 'bg-blue-50', text: 'text-blue-600' }
-  }
-  if (title.includes('print')) {
-    return { Icon: FiPrinter, bg: 'bg-purple-50', text: 'text-purple-600' }
-  }
-  if (title.includes('social')) {
-    return { Icon: FiShare2, bg: 'bg-pink-50', text: 'text-pink-600' }
-  }
-  if (title.includes('market') || title.includes('digital')) {
-    return { Icon: FiTrendingUp, bg: 'bg-amber-50', text: 'text-amber-600' }
-  }
-  if (title.includes('video') || title.includes('reel') || title.includes('ai')) {
-    return { Icon: FiVideo, bg: 'bg-rose-50', text: 'text-rose-600' }
-  }
-  if (title.includes('web') || title.includes('setup')) {
-    return { Icon: FiMonitor, bg: 'bg-cyan-50', text: 'text-cyan-600' }
-  }
-  if (title.includes('package') || title.includes('growth') || title.includes('kit')) {
-    return { Icon: FiBarChart2, bg: 'bg-emerald-50', text: 'text-emerald-600' }
-  }
-  if (title.includes('plan') || title.includes('build')) {
-    return { Icon: FiGrid, bg: 'bg-violet-50', text: 'text-violet-600' }
-  }
-  if (title.includes('offer') || title.includes('deal')) {
-    return { Icon: FiGift, bg: 'bg-rose-50', text: 'text-rose-500' }
-  }
-  if (title.includes('card')) {
-    return { Icon: FiCreditCard, bg: 'bg-indigo-50', text: 'text-indigo-600' }
-  }
-  if (title.includes('apparel')) {
-    return { Icon: FiShoppingBag, bg: 'bg-teal-50', text: 'text-teal-600' }
-  }
-  if (title.includes('gift')) {
-    return { Icon: FiGift, bg: 'bg-amber-50', text: 'text-amber-600' }
-  }
-  if (title.includes('invitation')) {
-    return { Icon: FiMail, bg: 'bg-pink-50', text: 'text-pink-600' }
-  }
-  if (title.includes('corporate')) {
-    return { Icon: FiBriefcase, bg: 'bg-sky-50', text: 'text-sky-600' }
+    return {
+      Icon: FiPenTool,
+      bg: 'bg-blue-50',
+      text: 'text-blue-600'
+    }
   }
 
-  const FallbackIcon = (iconName && ICON_COMPONENTS[iconName]) || FiGrid
-  return { Icon: FallbackIcon, bg: 'bg-blue-50', text: 'text-[#025afc]' }
+  if (title.includes('print')) {
+    return {
+      Icon: FiPrinter,
+      bg: 'bg-purple-50',
+      text: 'text-purple-600'
+    }
+  }
+
+  if (title.includes('social')) {
+    return {
+      Icon: FiShare2,
+      bg: 'bg-pink-50',
+      text: 'text-pink-600'
+    }
+  }
+
+  if (title.includes('market') || title.includes('digital')) {
+    return {
+      Icon: FiTrendingUp,
+      bg: 'bg-amber-50',
+      text: 'text-amber-600'
+    }
+  }
+
+  if (
+    title.includes('video') ||
+    title.includes('reel') ||
+    title.includes('ai')
+  ) {
+    return {
+      Icon: FiVideo,
+      bg: 'bg-rose-50',
+      text: 'text-rose-600'
+    }
+  }
+
+  if (title.includes('web') || title.includes('setup')) {
+    return {
+      Icon: FiMonitor,
+      bg: 'bg-cyan-50',
+      text: 'text-cyan-600'
+    }
+  }
+
+  if (
+    title.includes('package') ||
+    title.includes('growth') ||
+    title.includes('kit')
+  ) {
+    return {
+      Icon: FiBarChart2,
+      bg: 'bg-emerald-50',
+      text: 'text-emerald-600'
+    }
+  }
+
+  if (title.includes('plan') || title.includes('build')) {
+    return {
+      Icon: FiGrid,
+      bg: 'bg-violet-50',
+      text: 'text-violet-600'
+    }
+  }
+
+  if (title.includes('offer') || title.includes('deal')) {
+    return {
+      Icon: FiGift,
+      bg: 'bg-rose-50',
+      text: 'text-rose-500'
+    }
+  }
+
+  if (title.includes('card')) {
+    return {
+      Icon: FiCreditCard,
+      bg: 'bg-indigo-50',
+      text: 'text-indigo-600'
+    }
+  }
+
+  if (title.includes('apparel')) {
+    return {
+      Icon: FiShoppingBag,
+      bg: 'bg-teal-50',
+      text: 'text-teal-600'
+    }
+  }
+
+  if (title.includes('gift')) {
+    return {
+      Icon: FiGift,
+      bg: 'bg-amber-50',
+      text: 'text-amber-600'
+    }
+  }
+
+  if (title.includes('invitation')) {
+    return {
+      Icon: FiMail,
+      bg: 'bg-pink-50',
+      text: 'text-pink-600'
+    }
+  }
+
+  if (title.includes('corporate')) {
+    return {
+      Icon: FiBriefcase,
+      bg: 'bg-sky-50',
+      text: 'text-sky-600'
+    }
+  }
+
+  const FallbackIcon =
+    (iconName && ICON_COMPONENTS[iconName]) || FiGrid
+
+  return {
+    Icon: FallbackIcon,
+    bg: 'bg-blue-50',
+    text: 'text-[#025afc]'
+  }
 }
+
+
+// ================= POPULAR SERVICES =================
 
 const POPULAR_SERVICES = [
   {
@@ -174,16 +289,36 @@ const POPULAR_SERVICES = [
   }
 ]
 
+
+// ================= NAVBAR COMPONENT =================
+
 export function Navbar({ currentPage, setCurrentPage }) {
+
   const { cartItems, currentUser, logout } = useAuth()
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [liveMegamenuCats, setLiveMegamenuCats] = useState(DEFAULT_MEGAMENU_CATEGORIES)
+  const [mobileSearchQuery, setMobileSearchQuery] = useState('')
+
+  const [liveMegamenuCats, setLiveMegamenuCats] =
+    useState(DEFAULT_MEGAMENU_CATEGORIES)
+
+  const [headerNavConfig, setHeaderNavConfig] =
+    useState(DEFAULT_HEADER_NAV_CONFIG)
+
   const [openMobileSubcat, setOpenMobileSubcat] = useState(null)
+
   const [hoveredDropdown, setHoveredDropdown] = useState(null)
+
+  // NEW: Popular Services Dropdown State
+  const [popularServicesOpen, setPopularServicesOpen] = useState(false)
+
   const closeTimeoutRef = useRef(null)
   const headerRef = useRef(null)
+
+
+  // ================= FIREBASE SUBSCRIPTION =================
 
   useEffect(() => {
     const unsubscribe = subscribeToMegamenuCategories((cats) => {
@@ -191,51 +326,118 @@ export function Navbar({ currentPage, setCurrentPage }) {
         setLiveMegamenuCats(cats)
       }
     })
-    return () => unsubscribe()
+
+    const unsubHeaderCfg = subscribeToHeaderNavConfig((cfg) => {
+      if (cfg) {
+        setHeaderNavConfig(cfg)
+      }
+    })
+
+    return () => {
+      unsubscribe()
+      unsubHeaderCfg()
+    }
   }, [])
+
+
+  // ================= SCROLL DETECTION =================
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20)
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
+
+    window.addEventListener('scroll', handleScroll, {
+      passive: true
+    })
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+    }
   }, [])
 
-  const handleLinkClick = (pageId, extraParams = {}, fragment = '') => {
+
+  // ================= NAVIGATION HANDLERS =================
+
+  const handleLinkClick = (
+    pageId,
+    extraParams = {},
+    fragment = ''
+  ) => {
     if (typeof setCurrentPage === 'function') {
       setCurrentPage(pageId, extraParams, fragment)
     }
+
     setHoveredDropdown(null)
     setMobileMenuOpen(false)
+    setPopularServicesOpen(false)
   }
+
 
   const handleCategoryClick = (catData) => {
     const catName = catData.title
     const catId = catData.id || createSlug(catName)
+
     if (catData.targetPage === 'quote') {
       handleLinkClick('quote')
       return
     }
-    handleLinkClick('products', { menu: catId, category: catData.categoryQuery || catName }, '#catalog')
+
+    handleLinkClick(
+      'products',
+      {
+        menu: catId,
+        category: catData.categoryQuery || catName
+      },
+      '#catalog'
+    )
   }
+
 
   const handlePopularServiceClick = (srv) => {
-    // Route directly to ?page=products...#catalog so social media & all popular services open catalog cleanly
-    handleLinkClick('products', {
-      menu: srv.menu,
-      submenu: srv.submenu,
-      category: srv.category,
-      subcategory: srv.subcategory
-    }, '#catalog')
+    handleLinkClick(
+      'products',
+      {
+        menu: srv.menu,
+        submenu: srv.submenu,
+        category: srv.category,
+        subcategory: srv.subcategory
+      },
+      '#catalog'
+    )
   }
 
+
+  // ================= MOBILE SEARCH =================
+
+  const handleMobileSearch = (e) => {
+    e.preventDefault()
+
+    const query = mobileSearchQuery.trim()
+    if (!query) return
+
+    handleLinkClick(
+      'products',
+      { search: query },
+      '#catalog'
+    )
+
+    setMobileSearchQuery('')
+  }
+
+
+  // ================= DESKTOP DROPDOWN HANDLERS =================
+
   const scheduleCloseDropdown = () => {
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current)
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current)
+    }
+
     closeTimeoutRef.current = setTimeout(() => {
       setHoveredDropdown(null)
     }, 140)
   }
+
 
   const cancelCloseDropdown = () => {
     if (closeTimeoutRef.current) {
@@ -244,224 +446,912 @@ export function Navbar({ currentPage, setCurrentPage }) {
     }
   }
 
-  const handleItemMouseEnter = (e, catData) => {
+
+  const handleItemMouseEnter = (e, catData, opts = {}) => {
     cancelCloseDropdown()
-    const subItems = catData.items || []
-    if (subItems.length === 0) {
+
+    const isMoreMenu = Boolean(opts.isMoreMenu)
+    const subItems = catData?.items || []
+
+    if (!isMoreMenu && subItems.length === 0) {
       setHoveredDropdown(null)
       return
     }
+
     const rect = e.currentTarget.getBoundingClientRect()
-    const headerRect = headerRef.current ? headerRef.current.getBoundingClientRect() : { left: 0, top: 0 }
-    const dropdownWidth = 240
+
+    const headerRect = headerRef.current
+      ? headerRef.current.getBoundingClientRect()
+      : { left: 0, top: 0 }
+
+    const dropdownWidth = isMoreMenu ? 420 : 256
+
     const rawLeft = rect.left - headerRect.left
-    const maxLeft = Math.max(8, (headerRect.width || window.innerWidth) - dropdownWidth - 16)
+
+    const maxLeft = Math.max(
+      8,
+      (headerRect.width || window.innerWidth) -
+      dropdownWidth - 16
+    )
+
     setHoveredDropdown({
       catData,
+      isMoreMenu,
+      moreCategories: opts.moreCategories || [],
       left: Math.min(Math.max(8, rawLeft), maxLeft),
       top: rect.bottom - headerRect.top + 4
     })
   }
 
+  // Resolve header slots cleanly using Admin-configured navSlot (with sensible default fallback)
+  const resolveSlot = (cat) => {
+    if (cat?.navSlot) return cat.navSlot
+    const t = (cat?.title || '').toLowerCase()
+    const id = (cat?.id || '').toLowerCase()
+    if (t.includes('printing') || t === 'print' || t.includes('design') || t.includes('invit')) {
+      return 'primary'
+    }
+    if (t.includes('social') || t.includes('digital marketing') || id === 'digital-marketing') {
+      return 'highlight'
+    }
+    return 'more'
+  }
+
+  const primaryNavCats = liveMegamenuCats.filter((c) => resolveSlot(c) === 'primary')
+  const moreNavCats = liveMegamenuCats.filter((c) => resolveSlot(c) === 'more')
+  const highlightedNavCats = liveMegamenuCats.filter((c) => resolveSlot(c) === 'highlight')
+  const showTemplatesLink = headerNavConfig?.showTemplatesLink !== false
+  const templatesNavLabel = headerNavConfig?.templatesLabel || 'Templates'
+  const moreNavLabel = headerNavConfig?.moreLabel || '& More'
+
+
+  // ================= RENDER =================
+
   return (
     <header
       ref={headerRef}
-      className="w-full max-w-full font-sans sticky top-0 z-50 transition-all duration-300 bg-white relative"
+      className="
+        w-full max-w-full font-sans
+        sticky top-0 z-50
+        transition-all duration-300
+        bg-white relative
+      "
       onMouseLeave={scheduleCloseDropdown}
     >
-      {/* Top Primary Header Bar */}
-      <div className={`bg-white transition-all duration-300 border-b ${isScrolled ? 'shadow-md border-slate-200' : 'border-slate-200/80'}`}>
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2 lg:gap-3 w-full">
+
+      {/* ==========================================
+          TOP PRIMARY HEADER BAR
+      ========================================== */}
+
+      <div
+        className={`
+          bg-white transition-all duration-300 border-b
+          ${isScrolled
+            ? 'shadow-md border-slate-200'
+            : 'border-slate-200/80'
+          }
+        `}
+      >
+
+        <div className="
+          max-w-[1440px] mx-auto
+          px-3 sm:px-5 lg:px-6
+          py-2 sm:py-2.5
+          flex items-center justify-between
+          gap-2 lg:gap-3 w-full
+        ">
 
           {/* Brand Logo */}
+
           <button
             onClick={() => handleLinkClick('home')}
-            className="flex items-center text-left border-none bg-transparent cursor-pointer shrink-0 group py-0.5"
+            className="
+              flex items-center text-left
+              border-none bg-transparent
+              cursor-pointer shrink-0 group py-0.5
+            "
             aria-label="VisualBlink Home"
           >
             <img
               src={BRANDING.logoUrl}
               alt={BRANDING.logoAlt}
-              className="h-9 sm:h-11 lg:h-25 w-auto object-contain transition-transform group-hover:scale-103"
+              className="
+                h-15 sm:h-11 lg:h-25
+                w-auto object-contain
+                transition-transform
+                group-hover:scale-103
+              "
             />
           </button>
 
-          {/* Desktop Center Navigation (Icon above Label, Scroll-Safe & Non-Clipping) */}
+
+          {/* Desktop Center Navigation */}
+
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex flex-1 min-w-0 items-center justify-center px-1"
+            className="
+              hidden lg:flex flex-1 min-w-0
+              items-center justify-center px-1
+            "
           >
-            <div className="flex items-center gap-1 xl:gap-2 overflow-x-auto no-scrollbar max-w-full py-0.5">
-              {liveMegamenuCats.map((catData, idx) => {
+
+            <div className="
+              flex items-center gap-1.5 xl:gap-2.5
+              max-w-full py-0.5
+            ">
+
+              {/* 1. Primary Categories: Printing, Designing, Invitations */}
+              {primaryNavCats.map((catData, idx) => {
+
                 const catName = catData.title
                 const subItems = catData.items || []
-                const { Icon, bg, text } = getCategoryVisual(catData)
-                const isHovered = hoveredDropdown?.catData?.id === catData.id && hoveredDropdown?.catData?.title === catName
+
+                const { Icon, bg, text } =
+                  getCategoryVisual(catData)
+
+                const isHovered =
+                  !hoveredDropdown?.isMoreMenu &&
+                  hoveredDropdown?.catData?.id === catData.id &&
+                  hoveredDropdown?.catData?.title === catName
 
                 return (
                   <button
                     key={`${catData.id || idx}`}
                     type="button"
-                    onMouseEnter={(e) => handleItemMouseEnter(e, catData)}
+                    onMouseEnter={(e) =>
+                      handleItemMouseEnter(e, catData)
+                    }
                     onClick={() => handleCategoryClick(catData)}
-                    className={`group flex flex-col items-center justify-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition-all border-none bg-transparent cursor-pointer shrink-0 ${isHovered ? 'bg-blue-50/70' : 'hover:bg-slate-50'}`}
+                    className={`
+                      group flex flex-col items-center justify-center
+                      gap-1 px-2.5 xl:px-3 py-1.5
+                      rounded-xl transition-all
+                      border-none bg-transparent cursor-pointer shrink-0
+                      ${isHovered
+                        ? 'bg-blue-50/70'
+                        : 'hover:bg-slate-50'
+                      }
+                    `}
                   >
-                    <span className={`w-8 h-8 rounded-xl ${bg} ${text} flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs`}>
+
+                    <span className={`
+                      w-8 h-8 rounded-xl
+                      ${bg} ${text}
+                      flex items-center justify-center
+                      transition-transform group-hover:scale-105
+                      shadow-2xs
+                    `}>
                       <Icon className="w-4 h-4" />
                     </span>
-                    <span className="flex items-center gap-0.5 text-[11px] xl:text-[12px] font-bold text-slate-800 group-hover:text-[#025afc] leading-tight text-center max-w-[102px] xl:max-w-[116px]">
-                      <span className="line-clamp-2">{catName}</span>
+
+                    <span className="
+                      flex items-center gap-1
+                      text-[12px] xl:text-[13px]
+                      font-bold text-slate-800
+                      group-hover:text-[#025afc]
+                      leading-tight text-center whitespace-nowrap
+                    ">
+
+                      <span>{catName}</span>
+
                       {subItems.length > 0 && (
-                        <FiChevronDown className={`w-3 h-3 text-slate-400 shrink-0 transition-transform ${isHovered ? 'rotate-180 text-[#025afc]' : ''}`} />
+                        <FiChevronDown
+                          className={`
+                            w-3.5 h-3.5 text-slate-400 shrink-0
+                            transition-transform
+                            ${isHovered
+                              ? 'rotate-180 text-[#025afc]'
+                              : ''
+                            }
+                          `}
+                        />
                       )}
+
                     </span>
+
                   </button>
                 )
               })}
+
+              {/* 2. "Templates" Link (Right Before "& More") */}
+              {showTemplatesLink && (
+                <button
+                  type="button"
+                  onMouseEnter={() => setHoveredDropdown(null)}
+                  onClick={() => handleLinkClick('templates')}
+                  className={`group flex flex-col items-center justify-center gap-1 px-2.5 xl:px-3 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${
+                    currentPage === 'templates'
+                      ? 'bg-emerald-50/80'
+                      : 'bg-transparent hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 flex items-center justify-center transition-transform shadow-2xs">
+                    <FiLayout className="w-4 h-4" />
+                  </span>
+                  <span className={`flex items-center gap-1 text-[12px] xl:text-[13px] font-bold leading-tight whitespace-nowrap ${currentPage === 'templates' ? 'text-emerald-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
+                    <span>{templatesNavLabel}</span>
+                    <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-extrabold uppercase">
+                      CDR
+                    </span>
+                  </span>
+                </button>
+              )}
+
+              {/* 3. "& More" Dropdown Trigger (Business Cards, Apparel, Gifts, Gift Sets, Corporate Gifting, etc.) */}
+              {moreNavCats.length > 0 && (
+                <button
+                  type="button"
+                  onMouseEnter={(e) =>
+                    handleItemMouseEnter(
+                      e,
+                      { id: '__more__', title: moreNavLabel, items: moreNavCats },
+                      { isMoreMenu: true, moreCategories: moreNavCats }
+                    )
+                  }
+                  onClick={(e) =>
+                    handleItemMouseEnter(
+                      e,
+                      { id: '__more__', title: moreNavLabel, items: moreNavCats },
+                      { isMoreMenu: true, moreCategories: moreNavCats }
+                    )
+                  }
+                  className={`
+                    group flex flex-col items-center justify-center
+                    gap-1 px-2.5 xl:px-3 py-1.5
+                    rounded-xl transition-all
+                    border-none cursor-pointer shrink-0
+                    ${hoveredDropdown?.isMoreMenu
+                      ? 'bg-blue-50/80'
+                      : 'bg-transparent hover:bg-slate-50'
+                    }
+                  `}
+                >
+                  <span className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-[#025afc] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
+                    <FiGrid className="w-4 h-4" />
+                  </span>
+
+                  <span className={`flex items-center gap-1 text-[12px] xl:text-[13px] font-bold leading-tight whitespace-nowrap ${hoveredDropdown?.isMoreMenu ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
+                    <span>{moreNavLabel}</span>
+                    <FiChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${hoveredDropdown?.isMoreMenu ? 'rotate-180 text-[#025afc]' : 'text-slate-500'}`}
+                    />
+                  </span>
+                </button>
+              )}
+
+              {/* 4. Highlighted Standout Buttons Right After "& More" (e.g. Social Media Marketing) */}
+              {highlightedNavCats.map((hlCat, hIdx) => (
+                <button
+                  key={`${hlCat.id || hIdx}`}
+                  type="button"
+                  onMouseEnter={(e) =>
+                    handleItemMouseEnter(e, hlCat)
+                  }
+                  onClick={() => handleCategoryClick(hlCat)}
+                  className="
+                    group relative flex items-center gap-2
+                    px-3.5 py-2 ml-0.5
+                    rounded-2xl
+                    bg-gradient-to-r from-[#025afc]/10 via-[#6a32f0]/10 to-pink-500/12
+                    hover:from-[#025afc] hover:via-[#6a32f0] hover:to-pink-500
+                    border border-[#6a32f0]/35 hover:border-transparent
+                    shadow-xs hover:shadow-md
+                    transition-all duration-200 cursor-pointer shrink-0
+                  "
+                >
+                  <span className="
+                    w-7 h-7 rounded-xl
+                    bg-gradient-to-br from-[#025afc] via-[#6a32f0] to-pink-500
+                    group-hover:bg-white/20
+                    text-white
+                    flex items-center justify-center shrink-0 shadow-xs
+                  ">
+                    <FiTrendingUp className="w-3.5 h-3.5" />
+                  </span>
+
+                  <div className="text-left leading-tight">
+                    <span className="block text-[12px] xl:text-[13px] font-extrabold tracking-tight text-[#4c1d95] group-hover:text-white whitespace-nowrap">
+                      {hlCat.title}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-pink-600 group-hover:text-white/90">
+                      <FiZap className="w-2.5 h-2.5 fill-current" /> {hlCat.highlightTag || hlCat.badge || 'Growth Studio'}
+                    </span>
+                  </div>
+                </button>
+              ))}
+
             </div>
           </nav>
 
-          {/* Right Actions (Always Visible & Never Pushed Off-Screen) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
-            {/* Green WhatsApp Consultation Pill */}
+          {/* Right Actions */}
+
+          <div className="
+            flex items-center
+            gap-1.5 sm:gap-2 shrink-0
+          ">
+
+            {/* WhatsApp Consultation */}
+
             <button
               type="button"
-              onClick={() => openWhatsApp('Hello, I would like a free consultation regarding design & printing.')}
-              className="bg-[#18b865] hover:bg-[#149e56] text-white inline-flex items-center justify-center gap-1.5 font-bold text-[12px] xl:text-[13px] px-2.5 py-2 sm:px-3.5 sm:py-2 xl:px-4 rounded-full shadow-sm hover:shadow-md cursor-pointer border-none transition-all shrink-0"
+              onClick={() =>
+                openWhatsApp(
+                  'Hello, I would like a free consultation regarding design & printing.'
+                )
+              }
+              className="
+                bg-[#18b865] hover:bg-[#149e56]
+                text-white inline-flex items-center justify-center
+                gap-1.5 font-bold
+                text-[12px] xl:text-[13px]
+                px-2.5 py-2 sm:px-3.5 sm:py-2 xl:px-4
+                rounded-full shadow-sm hover:shadow-md
+                cursor-pointer border-none transition-all shrink-0
+              "
               title="Get Free Consultation on WhatsApp"
             >
+
               <FaWhatsapp className="w-4 h-4 shrink-0" />
-              <span className="hidden xl:inline whitespace-nowrap">Get Free Consultation</span>
-              <span className="hidden sm:inline xl:hidden whitespace-nowrap">Free Consult</span>
+
+              <span className="inline whitespace-nowrap">
+                Need a Designer ?
+              </span>
+
             </button>
 
-            {/* Search Icon Button */}
+
+            {/* Search */}
+
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-[#025afc] transition cursor-pointer border border-slate-200/70 flex items-center justify-center shrink-0"
+              className="
+                w-9 h-9 rounded-xl
+                bg-slate-100 hover:bg-blue-50
+                text-slate-700 hover:text-[#025afc]
+                transition cursor-pointer
+                border border-slate-200/70
+                flex items-center justify-center shrink-0
+              "
               title="Search products & services..."
               aria-label="Search"
             >
               <FiSearch className="w-4 h-4" />
             </button>
 
-            {/* Cart Button */}
+
+            {/* Cart */}
+
             <button
               type="button"
               onClick={() => handleLinkClick('cart')}
-              className="relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-[#025afc] transition cursor-pointer border border-slate-200/70 flex items-center justify-center shrink-0"
+              className="
+                relative w-9 h-9 rounded-xl
+                bg-slate-100 hover:bg-blue-50
+                text-slate-700 hover:text-[#025afc]
+                transition cursor-pointer
+                border border-slate-200/70
+                flex items-center justify-center shrink-0
+              "
               title="Cart"
               aria-label="Shopping Cart"
             >
+
               <FiShoppingBag className="w-4 h-4" />
+
               {cartItems.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-[#025afc] text-white font-bold text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow-xs">
+                <span className="
+                  absolute -top-1.5 -right-1.5
+                  bg-[#025afc] text-white
+                  font-bold text-[10px]
+                  min-w-[18px] h-[18px] px-1
+                  rounded-full flex items-center justify-center
+                  shadow-xs
+                ">
                   {cartItems.length}
                 </span>
               )}
+
             </button>
 
-            {/* User Account Button */}
+
+            {/* Account */}
+
             <button
               type="button"
               onClick={() => handleLinkClick('account')}
-              className="hidden sm:flex w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer border border-slate-200/70 items-center justify-center shrink-0"
+              className="
+                hidden sm:flex w-9 h-9 rounded-xl
+                bg-slate-100 hover:bg-slate-200
+                text-slate-800 transition cursor-pointer
+                border border-slate-200/70
+                items-center justify-center shrink-0
+              "
               title="My Account"
               aria-label="Account"
             >
               <FiUser className="w-4 h-4" />
             </button>
 
-            {/* Mobile & Tablet Menu Toggle */}
+
+            {/* Mobile Menu Toggle */}
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F172A] cursor-pointer transition-colors border border-slate-200/70 flex items-center justify-center shrink-0"
+              className="
+                lg:hidden w-9 h-9 rounded-xl
+                bg-slate-100 hover:bg-slate-200
+                text-[#0F172A] cursor-pointer
+                transition-colors
+                border border-slate-200/70
+                flex items-center justify-center shrink-0
+              "
               aria-label="Toggle navigation menu"
             >
-              {mobileMenuOpen ? <FiX className="w-5 h-5" /> : <FiMenu className="w-5 h-5" />}
+              {mobileMenuOpen
+                ? <FiX className="w-5 h-5" />
+                : <FiMenu className="w-5 h-5" />
+              }
             </button>
+
           </div>
         </div>
       </div>
 
-      {/* Floating Desktop Dropdown Menu (Outside Overflow Scroll Container so Never Clipped) */}
-      {hoveredDropdown && hoveredDropdown.catData?.items?.length > 0 && (
+
+      {/* ==========================================
+          MOBILE SEARCH BAR
+          Visible only on mobile; placed below primary header
+      ========================================== */}
+
+      <div className="md:hidden bg-white px-4 py-3 border-b border-slate-200/80">
+        <form
+          onSubmit={handleMobileSearch}
+          role="search"
+          className="
+            flex items-center w-full h-11
+            rounded-xl overflow-hidden
+            bg-[#F9FAFB]
+            border border-slate-200
+            focus-within:border-[#025afc]
+            focus-within:ring-2 focus-within:ring-[#025afc]/10
+            transition-all duration-200
+          "
+        >
+          <input
+            type="search"
+            value={mobileSearchQuery}
+            onChange={(e) => setMobileSearchQuery(e.target.value)}
+            placeholder="Search for visiting cards, banners..."
+            aria-label="Search products and services"
+            className="
+              flex-1 min-w-0 h-full px-3
+              bg-transparent border-none outline-none
+              text-[13px] text-[#0F172A]
+              placeholder:text-slate-400
+            "
+          />
+
+          <button
+            type="submit"
+            disabled={!mobileSearchQuery.trim()}
+            className="btn-gradient inline-flex items-center justify-center font-bold text-[14.5px] px-7 py-3.5 rounded-full shadow-md cursor-pointer border-none gap-2 group"
+          >
+            <FiSearch className="w-4 h-4" />
+            <span>Search</span>
+          </button>
+        </form>
+      </div>
+
+
+      {/* ==========================================
+          DESKTOP FLOATING DROPDOWN
+      ========================================== */}
+
+      {hoveredDropdown &&
+        (hoveredDropdown.isMoreMenu
+          ? hoveredDropdown.moreCategories?.length > 0
+          : hoveredDropdown.catData?.items?.length > 0) && (
+
         <div
           onMouseEnter={cancelCloseDropdown}
           onMouseLeave={scheduleCloseDropdown}
-          style={{ left: `${hoveredDropdown.left}px`, top: `${hoveredDropdown.top}px` }}
-          className="hidden lg:block absolute z-50 w-64 pt-1"
+          style={{
+            left: `${hoveredDropdown.left}px`,
+            top: `${hoveredDropdown.top}px`
+          }}
+          className={`hidden lg:block absolute z-50 pt-1 ${hoveredDropdown.isMoreMenu ? 'w-[420px]' : 'w-64'}`}
         >
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-2.5 space-y-1">
-            <div className="text-[10.5px] font-bold text-[#025afc] uppercase tracking-wider px-2.5 py-1.5 border-b border-slate-100 mb-1 flex items-center justify-between">
-              <span>{hoveredDropdown.catData.title}</span>
-              <span className="text-[10px] text-slate-400 font-semibold">
-                {hoveredDropdown.catData.items.length} items
-              </span>
+
+          {hoveredDropdown.isMoreMenu ? (
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-3 space-y-2">
+              <div className="text-[10.5px] font-bold text-[#025afc] uppercase tracking-wider px-2 py-1 border-b border-slate-100 flex items-center justify-between">
+                <span>More Print &amp; Gifting Categories</span>
+                <span className="text-[10px] text-slate-400 font-semibold">
+                  {hoveredDropdown.moreCategories.length} categories
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 max-h-[65vh] overflow-y-auto pr-0.5">
+                {hoveredDropdown.moreCategories.map((extraCat, cIdx) => {
+                  const { Icon, bg, text } = getCategoryVisual(extraCat)
+                  const extraSubItems = extraCat.items || []
+                  const catId = extraCat.id || createSlug(extraCat.title)
+
+                  return (
+                    <div
+                      key={catId || cIdx}
+                      className="rounded-xl border border-slate-100 hover:border-blue-200 bg-slate-50/50 hover:bg-blue-50/40 p-2.5 transition-colors space-y-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleCategoryClick(extraCat)}
+                        className="w-full flex items-center gap-2 text-left bg-transparent border-none p-0 cursor-pointer group"
+                      >
+                        <span className={`w-7 h-7 rounded-lg ${bg} ${text} flex items-center justify-center shrink-0`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="text-[12.5px] font-bold text-slate-800 group-hover:text-[#025afc] truncate">
+                          {extraCat.title}
+                        </span>
+                      </button>
+
+                      {extraSubItems.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pl-9">
+                          {extraSubItems.slice(0, 3).map((sub, sIdx) => {
+                            const subId = sub.id || createSlug(sub.name)
+                            return (
+                              <button
+                                key={subId || sIdx}
+                                type="button"
+                                onClick={() =>
+                                  handleLinkClick(
+                                    'products',
+                                    {
+                                      menu: catId,
+                                      submenu: subId,
+                                      category: extraCat.categoryQuery || extraCat.title,
+                                      subcategory: createSlug(sub.name)
+                                    },
+                                    '#catalog'
+                                  )
+                                }
+                                className="text-[10.5px] font-semibold text-slate-500 hover:text-[#025afc] bg-white border border-slate-200/80 hover:border-blue-300 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors"
+                              >
+                                {sub.name}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-            {hoveredDropdown.catData.items.map((sub, sIdx) => {
-              const catId = hoveredDropdown.catData.id || createSlug(hoveredDropdown.catData.title)
-              const subId = sub.id || createSlug(sub.name)
-              return (
-                <button
-                  key={subId || sIdx}
-                  type="button"
-                  onClick={() => handleLinkClick('products', {
-                    menu: catId,
-                    submenu: subId,
-                    category: hoveredDropdown.catData.categoryQuery || hoveredDropdown.catData.title,
-                    subcategory: createSlug(sub.name)
-                  }, '#catalog')}
-                  className="block w-full text-left px-3 py-2 rounded-xl hover:bg-blue-50/70 transition-colors border-none bg-transparent cursor-pointer group"
-                >
-                  <span className="block text-[13px] font-bold text-slate-800 group-hover:text-[#025afc]">
-                    {sub.name}
-                  </span>
-                  {sub.tag && (
-                    <span className="block text-[11px] font-medium text-slate-400">
-                      {sub.tag}
+          ) : (
+            <div className="
+              bg-white border border-slate-200
+              rounded-2xl shadow-xl p-2.5 space-y-1
+            ">
+
+              <div className="
+                text-[10.5px] font-bold text-[#025afc]
+                uppercase tracking-wider px-2.5 py-1.5
+                border-b border-slate-100 mb-1
+                flex items-center justify-between
+              ">
+                <span>{hoveredDropdown.catData.title}</span>
+
+                <span className="
+                  text-[10px] text-slate-400 font-semibold
+                ">
+                  {hoveredDropdown.catData.items.length} items
+                </span>
+              </div>
+
+              {hoveredDropdown.catData.items.map((sub, sIdx) => {
+
+                const catId =
+                  hoveredDropdown.catData.id ||
+                  createSlug(hoveredDropdown.catData.title)
+
+                const subId = sub.id || createSlug(sub.name)
+
+                return (
+                  <button
+                    key={subId || sIdx}
+                    type="button"
+                    onClick={() =>
+                      handleLinkClick(
+                        'products',
+                        {
+                          menu: catId,
+                          submenu: subId,
+                          category:
+                            hoveredDropdown.catData.categoryQuery ||
+                            hoveredDropdown.catData.title,
+                          subcategory: createSlug(sub.name)
+                        },
+                        '#catalog'
+                      )
+                    }
+                    className="
+                      block w-full text-left
+                      px-3 py-2 rounded-xl
+                      hover:bg-blue-50/70 transition-colors
+                      border-none bg-transparent cursor-pointer group
+                    "
+                  >
+
+                    <span className="
+                      block text-[13px] font-bold
+                      text-slate-800 group-hover:text-[#025afc]
+                    ">
+                      {sub.name}
                     </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+
+                    {sub.tag && (
+                      <span className="
+                        block text-[11px]
+                        font-medium text-slate-400
+                      ">
+                        {sub.tag}
+                      </span>
+                    )}
+
+                  </button>
+                )
+              })}
+
+            </div>
+          )}
         </div>
       )}
 
-      {/* Second Strip: Popular Services Bar (Responsive across Mobile, Tablet, Desktop) */}
-      <div className="bg-[#f8fafc] border-b border-slate-200/80">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-1.5 flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5 text-[11.5px] sm:text-[12px] font-bold text-[#025afc] shrink-0 pr-2 border-r border-slate-200">
-            <FiZap className="w-3.5 h-3.5 fill-current" />
-            <span>Popular Services:</span>
+
+      {/* ==========================================
+          POPULAR SERVICES BAR
+          Mobile: Horizontal scroll + separate dropdown
+          Desktop: Original horizontal navigation
+      ========================================== */}
+
+      <div className="
+        bg-[#f8fafc]
+        border-b border-slate-200/80
+      ">
+
+        <div className="
+          max-w-[1440px] mx-auto
+          px-3 sm:px-5 lg:px-6
+          py-1.5
+        ">
+
+          {/* Main Services Row */}
+
+          <div className="
+            flex items-center
+            gap-2 sm:gap-3
+            min-w-0
+          ">
+
+            {/* Fixed Popular Services Label */}
+
+            <div className="
+              flex items-center gap-1.5
+              text-[11.5px] sm:text-[12px]
+              font-bold text-[#025afc]
+              shrink-0
+              pr-2
+              border-r border-slate-200
+            ">
+
+              <FiZap className="
+                w-3.5 h-3.5 fill-current shrink-0
+              " />
+
+              <span className="whitespace-nowrap">
+                Popular Services:
+              </span>
+
+            </div>
+
+
+            {/* Horizontal Services Scroller */}
+
+            <div className="
+              flex-1 min-w-0
+              overflow-x-auto
+              no-scrollbar
+            ">
+
+              <div className="
+                flex items-center
+                gap-1.5 sm:gap-2.5
+                w-max
+              ">
+
+                {POPULAR_SERVICES.map((srv) => {
+
+                  const SrvIcon = srv.Icon
+
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      onClick={() =>
+                        handlePopularServiceClick(srv)
+                      }
+                      className="
+                        inline-flex items-center gap-1.5
+                        px-2.5 py-1
+                        rounded-full
+                        bg-white hover:bg-blue-50
+                        border border-slate-200/80
+                        hover:border-blue-200
+                        text-[11.5px] sm:text-[12px]
+                        font-bold text-slate-700
+                        hover:text-[#025afc]
+                        whitespace-nowrap
+                        shrink-0
+                        transition-all
+                        cursor-pointer
+                        shadow-2xs
+                      "
+                    >
+
+                      <SrvIcon
+                        className={`
+                          w-3.5 h-3.5
+                          ${srv.iconColor}
+                          shrink-0
+                        `}
+                      />
+
+                      <span>{srv.label}</span>
+
+                    </button>
+                  )
+                })}
+
+              </div>
+            </div>
+
+
+            {/* =================================
+                MOBILE DROPDOWN ARROW
+            ================================= */}
+
+            <button
+              type="button"
+              onClick={() =>
+                setPopularServicesOpen(prev => !prev)
+              }
+              aria-label={
+                popularServicesOpen
+                  ? 'Collapse popular services'
+                  : 'Show all popular services'
+              }
+              aria-expanded={popularServicesOpen}
+              className="
+                lg:hidden
+                shrink-0
+                w-8 h-8
+                rounded-lg
+                bg-white
+                border border-slate-200
+                shadow-sm
+                text-[#025afc]
+                flex items-center justify-center
+                hover:bg-blue-50
+                hover:border-blue-200
+                active:scale-95
+                transition-all duration-200
+              "
+            >
+
+              <FiChevronDown
+                className={`
+                  w-4 h-4
+                  transition-transform duration-300
+                  ${popularServicesOpen ? 'rotate-180' : ''}
+                `}
+              />
+
+            </button>
+
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {POPULAR_SERVICES.map((srv) => {
-              const SrvIcon = srv.Icon
-              return (
-                <button
-                  key={srv.id}
-                  type="button"
-                  onClick={() => handlePopularServiceClick(srv)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-200/80 hover:border-blue-200 text-[11.5px] sm:text-[12px] font-bold text-slate-700 hover:text-[#025afc] whitespace-nowrap shrink-0 transition-all cursor-pointer shadow-2xs"
-                >
-                  <SrvIcon className={`w-3.5 h-3.5 ${srv.iconColor} shrink-0`} />
-                  <span>{srv.label}</span>
-                </button>
-              )
-            })}
-          </div>
+
+          {/* =================================
+              EXPANDED POPULAR SERVICES
+          ================================= */}
+
+          {popularServicesOpen && (
+
+            <div className="
+              lg:hidden
+              pt-3 pb-2
+              mt-2
+              border-t border-slate-200/80
+            ">
+
+              <div className="
+                flex flex-wrap
+                items-center
+                gap-2
+              ">
+
+                {POPULAR_SERVICES.map((srv) => {
+
+                  const SrvIcon = srv.Icon
+
+                  return (
+                    <button
+                      key={`expanded-${srv.id}`}
+                      type="button"
+                      onClick={() => {
+                        setPopularServicesOpen(false)
+                        handlePopularServiceClick(srv)
+                      }}
+                      className="
+                        inline-flex items-center gap-2
+                        px-3 py-2
+                        rounded-xl
+                        bg-white
+                        border border-slate-200
+                        hover:border-blue-300
+                        hover:bg-blue-50
+                        text-[12px]
+                        font-bold
+                        text-slate-700
+                        hover:text-[#025afc]
+                        transition-all
+                        cursor-pointer
+                        shadow-2xs
+                      "
+                    >
+
+                      <SrvIcon
+                        className={`
+                          w-4 h-4
+                          ${srv.iconColor}
+                          shrink-0
+                        `}
+                      />
+
+                      <span>{srv.label}</span>
+
+                    </button>
+                  )
+                })}
+
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
 
-      {/* Mobile & Tablet Drawer */}
+
+      {/* ==========================================
+          MOBILE & TABLET NAVIGATION DRAWER
+      ========================================== */}
+
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 shadow-xl px-4 py-4 space-y-3 z-40 max-h-[82vh] overflow-y-auto">
+
+        <div className="
+          lg:hidden bg-white
+          border-b border-slate-200
+          shadow-xl px-4 py-4
+          space-y-3 z-40
+          max-h-[82vh] overflow-y-auto
+        ">
+
+          {/* Search */}
+
           <div
             onClick={() => {
               setMobileMenuOpen(false)
@@ -469,184 +1359,454 @@ export function Navbar({ currentPage, setCurrentPage }) {
             }}
             className="relative cursor-pointer"
           >
-            <FiSearch className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+
+            <FiSearch className="
+              w-4 h-4 text-slate-400
+              absolute left-3 top-3
+            " />
+
             <input
               type="text"
               readOnly
               placeholder="Search products & services..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-900 bg-slate-50 cursor-pointer"
+              className="
+                w-full pl-9 pr-3 py-2
+                rounded-xl border border-slate-200
+                text-[14px] font-semibold
+                text-slate-900 bg-slate-50
+                cursor-pointer
+              "
             />
+
           </div>
 
-          {/* Mobile WhatsApp Consultation CTA */}
+
+          {/* WhatsApp CTA */}
+
           <button
             type="button"
             onClick={() => {
               setMobileMenuOpen(false)
-              openWhatsApp('Hello, I would like a free consultation regarding design & printing.')
+
+              openWhatsApp(
+                'Hello, I would like a free consultation regarding design & printing.'
+              )
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#18b865] hover:bg-[#149e56] text-white font-bold text-[13.5px] flex items-center justify-center gap-2 border-none cursor-pointer shadow-xs"
+            className="
+              w-full py-2.5 px-4
+              rounded-xl
+              bg-[#18b865] hover:bg-[#149e56]
+              text-white font-bold text-[13.5px]
+              flex items-center justify-center gap-2
+              border-none cursor-pointer shadow-xs
+            "
           >
+
             <FiMessageCircle className="w-4 h-4" />
-            <span>Get Free Consultation on WhatsApp</span>
+
+            <span>
+              Get Free Consultation on WhatsApp
+            </span>
+
           </button>
 
-          <div className="text-[11px] font-bold uppercase text-[#025afc] tracking-wider pt-1">
+
+          {/* Categories Heading */}
+
+          <div className="
+            text-[11px] font-bold uppercase
+            text-[#025afc] tracking-wider pt-1
+          ">
             Categories &amp; Services
           </div>
 
+
+          {/* Mobile Categories */}
+
           <div className="space-y-1">
+
+            {showTemplatesLink && (
+              <button
+                type="button"
+                onClick={() => handleLinkClick('templates')}
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-[13.5px] border border-emerald-200 cursor-pointer mb-1.5"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+                    <FiLayout className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{templatesNavLabel}</span>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold uppercase">
+                  Free &amp; Pro CDR
+                </span>
+              </button>
+            )}
+
             {liveMegamenuCats.map((catData, idx) => {
+
               const catName = catData.title
-              const catId = catData.id || createSlug(catName)
+
+              const catId =
+                catData.id || createSlug(catName)
+
               const subItems = catData.items || []
+
               const isOpen = openMobileSubcat === catName
-              const { Icon, bg, text } = getCategoryVisual(catData)
+
+              const { Icon, bg, text } =
+                getCategoryVisual(catData)
 
               return (
-                <div key={`${catData.id || idx}`} className="space-y-1">
+                <div
+                  key={`${catData.id || idx}`}
+                  className="space-y-1"
+                >
+
                   <button
                     type="button"
                     onClick={() => {
+
                       if (subItems.length > 0) {
-                        setOpenMobileSubcat(isOpen ? null : catName)
+                        setOpenMobileSubcat(
+                          isOpen ? null : catName
+                        )
                       } else {
                         handleCategoryClick(catData)
                       }
+
                     }}
-                    className="w-full text-left px-2.5 py-2 text-[14px] font-bold text-[#0F172A] hover:bg-slate-50 rounded-xl flex items-center justify-between border-none bg-transparent cursor-pointer"
+                    className="
+                      w-full text-left
+                      px-2.5 py-2
+                      text-[14px] font-bold
+                      text-[#0F172A]
+                      hover:bg-slate-50
+                      rounded-xl
+                      flex items-center justify-between
+                      border-none bg-transparent
+                      cursor-pointer
+                    "
                   >
-                    <span className="flex items-center gap-2.5">
-                      <span className={`w-8 h-8 rounded-lg ${bg} ${text} flex items-center justify-center shrink-0`}>
+
+                    <span className="
+                      flex items-center gap-2.5
+                    ">
+
+                      <span className={`
+                        w-8 h-8 rounded-lg
+                        ${bg} ${text}
+                        flex items-center justify-center
+                        shrink-0
+                      `}>
                         <Icon className="w-4 h-4" />
                       </span>
+
                       <span>{catName}</span>
+
                     </span>
+
                     {subItems.length > 0 && (
-                      <FiChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                      <FiChevronDown
+                        className={`
+                          w-4 h-4 text-slate-400
+                          transition-transform
+                          ${isOpen ? 'rotate-180' : ''}
+                        `}
+                      />
                     )}
+
                   </button>
 
+
+                  {/* Subcategories */}
+
                   {isOpen && subItems.length > 0 && (
-                    <div className="pl-4 space-y-1 border-l-2 border-blue-200 ml-5 py-1">
+
+                    <div className="
+                      pl-4 space-y-1
+                      border-l-2 border-blue-200
+                      ml-5 py-1
+                    ">
+
                       <button
                         type="button"
-                        onClick={() => handleCategoryClick(catData)}
-                        className="block w-full text-left px-3 py-1.5 text-[12.5px] font-bold text-[#025afc] border-none bg-transparent cursor-pointer"
+                        onClick={() =>
+                          handleCategoryClick(catData)
+                        }
+                        className="
+                          block w-full text-left
+                          px-3 py-1.5
+                          text-[12.5px] font-bold
+                          text-[#025afc]
+                          border-none bg-transparent
+                          cursor-pointer
+                        "
                       >
                         View All {catName} →
                       </button>
+
                       {subItems.map((sub, sIdx) => {
-                        const subId = sub.id || createSlug(sub.name)
+
+                        const subId =
+                          sub.id || createSlug(sub.name)
+
                         return (
                           <button
                             key={subId || sIdx}
                             type="button"
-                            onClick={() => handleLinkClick('products', {
-                              menu: catId,
-                              submenu: subId,
-                              category: catData.categoryQuery || catName,
-                              subcategory: createSlug(sub.name)
-                            }, '#catalog')}
-                            className="block w-full text-left px-3 py-1.5 text-[13px] font-bold text-slate-600 hover:text-[#025afc] border-none bg-transparent cursor-pointer"
+                            onClick={() =>
+                              handleLinkClick(
+                                'products',
+                                {
+                                  menu: catId,
+                                  submenu: subId,
+                                  category:
+                                    catData.categoryQuery ||
+                                    catName,
+                                  subcategory: createSlug(sub.name)
+                                },
+                                '#catalog'
+                              )
+                            }
+                            className="
+                              block w-full text-left
+                              px-3 py-1.5
+                              text-[13px] font-bold
+                              text-slate-600
+                              hover:text-[#025afc]
+                              border-none bg-transparent
+                              cursor-pointer
+                            "
                           >
                             {sub.name}
                           </button>
                         )
                       })}
+
                     </div>
                   )}
+
                 </div>
               )
             })}
+
           </div>
 
-          {/* Quick Tracking Action */}
-          <div className="pt-2 border-t border-slate-100">
+
+          {/* Track Order */}
+
+          <div className="
+            pt-2 border-t border-slate-100
+          ">
+
             <button
               type="button"
               onClick={() => handleLinkClick('track')}
-              className="w-full text-left px-3 py-2.5 text-[14px] font-bold text-slate-800 hover:text-[#025afc] hover:bg-blue-50/60 rounded-xl flex items-center justify-between border border-slate-200/80 bg-slate-50/50 cursor-pointer transition"
+              className="
+                w-full text-left
+                px-3 py-2.5
+                text-[14px] font-bold
+                text-slate-800
+                hover:text-[#025afc]
+                hover:bg-blue-50/60
+                rounded-xl
+                flex items-center justify-between
+                border border-slate-200/80
+                bg-slate-50/50
+                cursor-pointer transition
+              "
             >
-              <span className="flex items-center gap-2.5">
-                <FiTruck className="w-4 h-4 text-[#025afc]" />
+
+              <span className="
+                flex items-center gap-2.5
+              ">
+                <FiTruck className="
+                  w-4 h-4 text-[#025afc]
+                " />
+
                 <span>Track Order</span>
               </span>
-              <span className="text-[11px] font-bold text-[#025afc] bg-blue-100/70 px-2 py-0.5 rounded-full">
+
+              <span className="
+                text-[11px] font-bold
+                text-[#025afc]
+                bg-blue-100/70
+                px-2 py-0.5
+                rounded-full
+              ">
                 Live Status
               </span>
+
             </button>
+
           </div>
 
-          {/* Bottom Auth Buttons in Mobile Drawer */}
-          <div className="pt-3 mt-2 border-t border-slate-100">
+
+          {/* =================================
+              ACCOUNT SECTION
+          ================================= */}
+
+          <div className="
+            pt-3 mt-2
+            border-t border-slate-100
+          ">
+
             {currentUser ? (
+
               <div className="space-y-2.5">
-                <div className="text-[11px] font-bold uppercase text-slate-400 tracking-wider px-1">
+
+                <div className="
+                  text-[11px] font-bold uppercase
+                  text-slate-400 tracking-wider px-1
+                ">
                   Account
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+
+                <div className="
+                  grid grid-cols-2 gap-2.5
+                ">
+
                   <button
                     type="button"
                     onClick={() => handleLinkClick('account')}
-                    className="py-2.5 px-3 bg-blue-50 hover:bg-blue-100 text-[#025afc] rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 border border-blue-200/60 cursor-pointer transition active:scale-95"
+                    className="
+                      py-2.5 px-3
+                      bg-blue-50 hover:bg-blue-100
+                      text-[#025afc]
+                      rounded-xl font-bold text-[13px]
+                      flex items-center justify-center gap-2
+                      border border-blue-200/60
+                      cursor-pointer transition active:scale-95
+                    "
                   >
                     <FiUser className="w-4 h-4" />
                     <span>My Account</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={async () => {
                       await logout()
                       setMobileMenuOpen(false)
                     }}
-                    className="py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 border border-rose-200/60 cursor-pointer transition active:scale-95"
+                    className="
+                      py-2.5 px-3
+                      bg-rose-50 hover:bg-rose-100
+                      text-rose-600
+                      rounded-xl font-bold text-[13px]
+                      flex items-center justify-center gap-2
+                      border border-rose-200/60
+                      cursor-pointer transition active:scale-95
+                    "
                   >
                     <span>Log Out</span>
                   </button>
+
                 </div>
               </div>
+
             ) : (
+
               <div className="space-y-2.5">
-                <div className="text-[11px] font-bold uppercase text-slate-400 tracking-wider px-1">
+
+                <div className="
+                  text-[11px] font-bold uppercase
+                  text-slate-400 tracking-wider px-1
+                ">
                   Account
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+
+                <div className="
+                  grid grid-cols-2 gap-2.5
+                ">
+
                   <button
                     type="button"
                     onClick={() => handleLinkClick('login')}
-                    className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-[13.5px] flex items-center justify-center gap-2 border border-slate-200 cursor-pointer transition active:scale-95 shadow-xs"
+                    className="
+                      w-full py-2.5 px-3
+                      bg-slate-100 hover:bg-slate-200
+                      text-slate-800
+                      rounded-xl font-bold text-[13.5px]
+                      flex items-center justify-center gap-2
+                      border border-slate-200
+                      cursor-pointer transition active:scale-95
+                      shadow-xs
+                    "
                   >
-                    <FiUser className="w-4 h-4 text-slate-600" />
+                    <FiUser className="
+                      w-4 h-4 text-slate-600
+                    " />
+
                     <span>Login</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => handleLinkClick('signup')}
-                    className="w-full py-2.5 px-3 bg-gradient-to-r from-[#025afc] to-[#6a32f0] hover:opacity-95 text-white rounded-xl font-bold text-[13.5px] flex items-center justify-center gap-2 border-none shadow-md shadow-blue-500/20 cursor-pointer transition active:scale-95"
+                    className="
+                      w-full py-2.5 px-3
+                      bg-gradient-to-r
+                      from-[#025afc] to-[#6a32f0]
+                      hover:opacity-95
+                      text-white rounded-xl
+                      font-bold text-[13.5px]
+                      flex items-center justify-center gap-2
+                      border-none shadow-md
+                      shadow-blue-500/20
+                      cursor-pointer transition active:scale-95
+                    "
                   >
                     <FiArrowRight className="w-4 h-4" />
                     <span>Sign Up</span>
                   </button>
+
                 </div>
               </div>
+
             )}
+
           </div>
+
         </div>
       )}
 
-      {/* Instant Search Command Palette Modal */}
+
+      {/* ==========================================
+          SEARCH MODAL
+      ========================================== */}
+
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
+
         onSelectProduct={(prod) => {
-          const prodSlug = prod.slug || (prod.title || prod.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || prod.id
-          handleLinkClick('products', { slug: prodSlug }, '#specs')
+
+          const prodSlug =
+            prod.slug ||
+            (prod.title || prod.name || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, '') ||
+            prod.id
+
+          handleLinkClick(
+            'products',
+            { slug: prodSlug },
+            '#specs'
+          )
         }}
+
         onNavigateSearch={(term) => {
-          handleLinkClick('products', { search: term }, '#catalog')
+          handleLinkClick(
+            'products',
+            { search: term },
+            '#catalog'
+          )
         }}
       />
+
     </header>
   )
 }

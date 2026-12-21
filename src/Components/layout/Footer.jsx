@@ -34,7 +34,7 @@ export function Footer({ setCurrentPage }) {
 
   return (
     <footer className="bg-[#F9FAFB] text-[#0F172A] font-sans pt-14 pb-8 border-t border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* Top 4 Column Grid (Matching Screenshot 2) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 pb-12 border-b border-slate-200">

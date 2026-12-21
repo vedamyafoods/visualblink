@@ -1,8 +1,13 @@
-import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { FiArrowRight, FiShield, FiTruck, FiAward } from 'react-icons/fi'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import heroBannerImg from '../../assets/hero_banner.webp'
 import { subscribeToHomepageSettings, DEFAULT_HOMEPAGE_SETTINGS } from '../../services/firebase'
+
+const resolveBannerSrc = (src) => {
+  if (!src || src === '/hero_banner.png') return heroBannerImg
+  return src
+}
 
 export function Hero({ setCurrentPage }) {
   const [heroData, setHeroData] = useState(() => {
@@ -15,6 +20,12 @@ export function Hero({ setCurrentPage }) {
     } catch (e) { }
     return DEFAULT_HOMEPAGE_SETTINGS.hero
   })
+
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
+  const [failedImages, setFailedImages] = useState({})
+  const touchStartX = useRef(null)
+  const touchEndX = useRef(null)
 
   useEffect(() => {
     const unsub = subscribeToHomepageSettings((settings) => {
@@ -40,153 +51,244 @@ export function Hero({ setCurrentPage }) {
     }
   }, [])
 
-  // Resolve banner image URL: Cloudinary / custom URL -> bundled webp fallback
-  const dynamicBannerUrl = heroData?.bannerImage && heroData.bannerImage !== '/hero_banner.png'
-    ? heroData.bannerImage
-    : heroBannerImg
+  // Build active slides list cleanly (supports both multi-slide Hero Slider & legacy single bannerImage)
+  const slides = useMemo(() => {
+    const rawSlides = Array.isArray(heroData?.slides) ? heroData.slides : []
+    const activeSlides = rawSlides.filter((s) => s && s.active !== false)
+    const listToUse = activeSlides.length > 0 ? activeSlides : rawSlides
 
-  const [imgSrc, setImgSrc] = useState(dynamicBannerUrl)
+    if (listToUse.length > 0) {
+      return listToUse.map((s, idx) => ({
+        id: s.id || `hero_slide_${idx}`,
+        title: s.title || heroData?.productTitle || 'VisualBlink Banner Showcase',
+        image: resolveBannerSrc(s.image),
+        mobileImage: s.mobileImage ? resolveBannerSrc(s.mobileImage) : '',
+        linkUrl: (s.linkUrl || '').trim(),
+        badgeText: (s.badgeText || '').trim(),
+      }))
+    }
 
+    return [
+      {
+        id: 'hero_legacy_1',
+        title: heroData?.productTitle || 'VisualBlink Banner Showcase',
+        image: resolveBannerSrc(heroData?.bannerImage),
+        mobileImage: '',
+        linkUrl: 'products',
+        badgeText: '',
+      },
+    ]
+  }, [heroData])
+
+  // Keep index within bounds when admin adds/removes slides
   useEffect(() => {
-    setImgSrc(dynamicBannerUrl)
-  }, [dynamicBannerUrl])
+    if (currentIndex >= slides.length) {
+      setCurrentIndex(0)
+    }
+  }, [slides.length, currentIndex])
 
-  const handleLink = (page, extraParams = {}, fragment = '') => {
-    if (typeof setCurrentPage === 'function') {
-      setCurrentPage(page, extraParams, fragment)
+  const autoPlayEnabled = heroData?.autoPlay !== false
+  const autoPlayInterval = Math.max(2000, Number(heroData?.autoPlayInterval) || 4500)
+
+  // Auto-play slider
+  useEffect(() => {
+    if (!autoPlayEnabled || isPaused || slides.length <= 1) return
+
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % slides.length)
+    }, autoPlayInterval)
+
+    return () => clearInterval(timer)
+  }, [autoPlayEnabled, isPaused, slides.length, autoPlayInterval])
+
+  const handlePrev = (e) => {
+    if (e) e.stopPropagation()
+    setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length)
+  }
+
+  const handleNext = (e) => {
+    if (e) e.stopPropagation()
+    setCurrentIndex((prev) => (prev + 1) % slides.length)
+  }
+
+  const handleTouchStart = (e) => {
+    setIsPaused(true)
+    touchStartX.current = e.changedTouches?.[0]?.clientX ?? null
+    touchEndX.current = null
+  }
+
+  const handleTouchMove = (e) => {
+    touchEndX.current = e.changedTouches?.[0]?.clientX ?? null
+  }
+
+  const handleTouchEnd = () => {
+    if (touchStartX.current !== null && touchEndX.current !== null && slides.length > 1) {
+      const diff = touchStartX.current - touchEndX.current
+      if (Math.abs(diff) > 40) {
+        if (diff > 0) {
+          handleNext()
+        } else {
+          handlePrev()
+        }
+      }
+    }
+    touchStartX.current = null
+    touchEndX.current = null
+    setIsPaused(false)
+  }
+
+  const handleBannerClick = (linkUrl) => {
+    if (!linkUrl) return
+    if (linkUrl.startsWith('http://') || linkUrl.startsWith('https://')) {
+      window.open(linkUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+    if (typeof setCurrentPage !== 'function') return
+
+    const clean = linkUrl.replace(/^\/?\??/, '')
+    if (clean.startsWith('products?')) {
+      const queryPart = clean.split('?')[1] || ''
+      const params = new URLSearchParams(queryPart)
+      const extra = {}
+      params.forEach((v, k) => {
+        if (k !== 'page') extra[k] = v
+      })
+      setCurrentPage('products', extra, '#catalog')
+    } else if (clean.includes('=')) {
+      const params = new URLSearchParams(clean)
+      const targetPage = params.get('page') || 'products'
+      const extra = {}
+      params.forEach((v, k) => {
+        if (k !== 'page') extra[k] = v
+      })
+      setCurrentPage(targetPage, extra, targetPage === 'products' ? '#catalog' : '')
+    } else {
+      const targetPage = clean.split('#')[0] || 'products'
+      const frag = clean.includes('#') ? `#${clean.split('#')[1]}` : (targetPage === 'products' ? '#catalog' : '')
+      setCurrentPage(targetPage, {}, frag)
     }
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const activeSlide = slides[currentIndex] || slides[0]
+  const desktopSrc = failedImages[`d_${activeSlide?.id}`] ? heroBannerImg : (activeSlide?.image || heroBannerImg)
+  const mobileSrc = failedImages[`m_${activeSlide?.id}`]
+    ? desktopSrc
+    : (activeSlide?.mobileImage || desktopSrc)
+
   return (
-    <section className="relative bg-[#F9FAFB] text-[#0F172A] py-10 sm:py-14 lg:py-16 overflow-hidden font-sans border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+    <section className="relative bg-white py-3 sm:py-5 border-b border-slate-100 overflow-hidden font-sans">
+      {/* SEO-Only H1 Heading */}
+      <h1
+        className="sr-only"
+        style={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          padding: 0,
+          margin: '-1px',
+          overflow: 'hidden',
+          clip: 'rect(0, 0, 0, 0)',
+          whiteSpace: 'nowrap',
+          border: 0,
+          visibility: 'hidden'
+        }}
+      >
+        visualblink | Premium Custom Printing &amp; Packaging Studio
+      </h1>
 
-          {/* Left Column (50% Width on Desktop) */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="lg:col-span-6 flex flex-col text-left"
-          >
-            {/* Eyebrow Tag */}
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[#025afc] text-[14px] sm:text-[14px] font-bold tracking-widest uppercase">
-                {heroData?.eyebrowText || 'PRINTING MEETS CREATIVITY'}
-              </span>
-              <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] inline-block rounded-full" />
-            </div>
-
-            {/* SEO-Only H1 Heading */}
-            <h1
-              className="sr-only"
-              style={{
-                position: 'absolute',
-                width: '1px',
-                height: '1px',
-                padding: 0,
-                margin: '-1px',
-                overflow: 'hidden',
-                clip: 'rect(0, 0, 0, 0)',
-                whiteSpace: 'nowrap',
-                border: 0,
-                visibility: 'hidden'
-              }}
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
+        <div
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onClick={() => activeSlide?.linkUrl && handleBannerClick(activeSlide.linkUrl)}
+          className={`relative w-full h-[200px] sm:h-[300px] md:h-[360px] lg:h-[400px] max-h-[400px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-md group select-none ${
+            activeSlide?.linkUrl ? 'cursor-pointer' : ''
+          }`}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSlide?.id || currentIndex}
+              initial={{ opacity: 0.35, scale: 1.01 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.35 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="w-full h-full relative"
             >
-              visualblink | Premium Custom Printing & Packaging Studio
-            </h1>
+              {/* Mobile Banner View */}
+              <img
+                src={mobileSrc}
+                onError={() =>
+                  setFailedImages((prev) => ({ ...prev, [`m_${activeSlide?.id}`]: true }))
+                }
+                alt={activeSlide?.title || 'VisualBlink Banner'}
+                className="sm:hidden w-full h-full object-cover object-center"
+              />
 
-            {/* Dominant Headline */}
-            <h2 className="text-4xl sm:text-5xl lg:text-[54px] font-bold text-[#0F172A] leading-[1.06] tracking-tight mb-4">
-              {heroData?.headlineLine1 || 'Ideas in Print.'} <br />
-              <span className="text-gradient">
-                {heroData?.headlineLine2 || 'Impact in Real Life.'}
-              </span>
-            </h2>
+              {/* Tablet & Desktop Banner View */}
+              <img
+                src={desktopSrc}
+                onError={() =>
+                  setFailedImages((prev) => ({ ...prev, [`d_${activeSlide?.id}`]: true }))
+                }
+                alt={activeSlide?.title || 'VisualBlink Banner'}
+                className="hidden sm:block w-full h-full object-cover object-center group-hover:scale-[1.01] transition-transform duration-500"
+              />
 
-            {/* Subtitle */}
-            <p className="text-slate-600 text-[15.5px] sm:text-[16.5px] font-normal leading-relaxed mb-8 max-w-lg">
-              {heroData?.description || 'Premium printing and design solutions for businesses, events and everyday needs.'}
-            </p>
+              {/* Optional Corner Badge (only displayed if configured by Admin) */}
+              {activeSlide?.badgeText && (
+                <div className="absolute top-3 right-3 sm:top-4 sm:right-4 bg-slate-900/80 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-full border border-white/20 shadow-md pointer-events-none">
+                  {activeSlide.badgeText}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
 
-            {/* CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-4 mb-10">
+          {/* Left / Right Slider Controls */}
+          {slides.length > 1 && (
+            <>
               <button
-                onClick={() => handleLink('products')}
-                className="btn-gradient inline-flex items-center justify-center font-bold text-[14.5px] px-7 py-3.5 rounded-full shadow-md cursor-pointer border-none gap-2 group"
+                type="button"
+                onClick={handlePrev}
+                aria-label="Previous banner slide"
+                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow-md backdrop-blur-xs flex items-center justify-center border border-slate-200/80 cursor-pointer transition-all sm:opacity-0 sm:group-hover:opacity-100"
               >
-                <span>{heroData?.primaryCtaText || 'Explore Products'}</span>
-                <FiArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <FiChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
 
               <button
-                onClick={() => handleLink('quote')}
-                className="inline-flex items-center justify-center bg-white hover:bg-slate-50 text-[#0F172A] font-bold text-[14.5px] px-6 py-3.5 rounded-full border border-slate-300 transition-all cursor-pointer shadow-2xs"
+                type="button"
+                onClick={handleNext}
+                aria-label="Next banner slide"
+                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow-md backdrop-blur-xs flex items-center justify-center border border-slate-200/80 cursor-pointer transition-all sm:opacity-0 sm:group-hover:opacity-100"
               >
-                {heroData?.secondaryCtaText || 'Get Custom Quote'}
+                <FiChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
-            </div>
 
-            {/* 3 Trust Indicators */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-slate-200/90 max-w-xl">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center flex-shrink-0">
-                  <FiAward className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[14px] font-bold text-[#0F172A]">Premium Quality</div>
-                  <div className="text-[14px] text-slate-500">Vibrant & Durable</div>
-                </div>
+              {/* Pagination Dots */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute bottom-2.5 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-slate-950/35 backdrop-blur-xs px-2.5 py-1.5 rounded-full"
+              >
+                {slides.map((s, idx) => (
+                  <button
+                    key={s.id || idx}
+                    type="button"
+                    onClick={() => setCurrentIndex(idx)}
+                    aria-label={`Go to banner slide ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all border-none cursor-pointer ${
+                      idx === currentIndex
+                        ? 'w-6 bg-white shadow-xs'
+                        : 'w-2 bg-white/55 hover:bg-white/85'
+                    }`}
+                  />
+                ))}
               </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center flex-shrink-0">
-                  <FiTruck className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[14px] font-bold text-[#0F172A]">Fast Delivery</div>
-                  <div className="text-[14px] text-slate-500">Pan India</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-blue-50 text-[#025afc] flex items-center justify-center flex-shrink-0">
-                  <FiShield className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[14px] font-bold text-[#0F172A]">Trusted Support</div>
-                  <div className="text-[14px] text-slate-500">Always Here</div>
-                </div>
-              </div>
-            </div>
-
-          </motion.div>
-
-          {/* Right Column Studio Image */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4, delay: 0.1 }}
-            className="lg:col-span-6 relative w-full flex justify-end"
-          >
-            <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200/90 bg-white shadow-xl p-2 group">
-              <div className="relative h-[320px] sm:h-[380px] lg:h-[410px] w-full rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center">
-                <img
-                  src={imgSrc}
-                  onError={() => setImgSrc(heroBannerImg)}
-                  alt={heroData?.productTitle || 'Ideas in Print Visual Blink Showcase'}
-                  className="w-full h-full object-cover object-center group-hover:scale-102 transition-transform duration-500"
-                />
-                {heroData?.badgeText && (
-                  <div className="absolute top-4 right-4 bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1 rounded-full border border-white/20 shadow-md">
-                    {heroData.badgeText}
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-
+            </>
+          )}
         </div>
       </div>
     </section>
