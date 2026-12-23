@@ -14,13 +14,24 @@ import {
   Eye,
   EyeOff,
   Percent,
-  Zap
+  Zap,
+  Cloud
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
+import { CloudinaryMediaPickerModal } from '../cloudinary/CloudinaryMediaPickerModal';
 
 const SERVICE_CATEGORIES = [
   {
+    key: 'header-social-media-marketing',
+    label: 'Social Media Marketing (Highlighted Header Menu)',
+    menuId: 'social-media-marketing',
+    menuTitle: 'Social Media Marketing',
+    submenuId: 'social-media-marketing',
+    submenuTitle: 'Social Media Marketing'
+  },
+  {
+    key: 'designing-social-media-design',
     label: 'Designing → Social Media Design',
     menuId: 'designing',
     menuTitle: 'Designing',
@@ -28,6 +39,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Social Media Design'
   },
   {
+    key: 'digital-social-media-marketing',
     label: 'Digital Marketing → Social Media Marketing',
     menuId: 'digital-marketing',
     menuTitle: 'Digital Marketing',
@@ -35,6 +47,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Social Media Marketing'
   },
   {
+    key: 'digital-google-business',
     label: 'Digital Marketing → Google Business',
     menuId: 'digital-marketing',
     menuTitle: 'Digital Marketing',
@@ -42,6 +55,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Google Business Profile'
   },
   {
+    key: 'digital-whatsapp-marketing',
     label: 'Digital Marketing → WhatsApp Marketing',
     menuId: 'digital-marketing',
     menuTitle: 'Digital Marketing',
@@ -49,6 +63,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'WhatsApp Marketing'
   },
   {
+    key: 'digital-meta-ads',
     label: 'Digital Marketing → Meta Ads',
     menuId: 'digital-marketing',
     menuTitle: 'Digital Marketing',
@@ -56,6 +71,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Meta Ads Management'
   },
   {
+    key: 'video-reel-editing',
     label: 'Video & AI Studio → Reel Editing',
     menuId: 'video-ai-studio',
     menuTitle: 'Video & AI Studio',
@@ -63,6 +79,7 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Reel Editing'
   },
   {
+    key: 'website-development',
     label: 'Website & Business Setup → Website Development',
     menuId: 'website-business-setup',
     menuTitle: 'Website & Business Setup',
@@ -70,11 +87,12 @@ const SERVICE_CATEGORIES = [
     submenuTitle: 'Website Development'
   },
   {
-    label: 'Business Packages → Business Growth Kit',
+    key: 'packages-growth-kit',
+    label: 'Business Packages → Business Software Development',
     menuId: 'business-packages',
     menuTitle: 'Business Packages',
     submenuId: 'business-growth-kit',
-    submenuTitle: 'Business Growth Kit'
+    submenuTitle: 'Business Software Development'
   }
 ];
 
@@ -93,11 +111,11 @@ const DESIGN_TYPES = [
 const EMPTY_FORM = {
   title: '',
   slug: '',
-  categoryKey: 'social-media-design',
-  navigationMenuId: 'designing',
-  navigationMenuTitle: 'Designing',
-  navigationSubmenuId: 'social-media-design',
-  navigationSubmenuTitle: 'Social Media Design',
+  categoryKey: 'header-social-media-marketing',
+  navigationMenuId: 'social-media-marketing',
+  navigationMenuTitle: 'Social Media Marketing',
+  navigationSubmenuId: 'social-media-marketing',
+  navigationSubmenuTitle: 'Social Media Marketing',
   platform: 'Instagram',
   platforms: ['Instagram'],
   designType: 'Post Design',
@@ -190,6 +208,7 @@ export const SocialMediaServicesManager = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterPlatform, setFilterPlatform] = useState('All');
   const [newImgUrl, setNewImgUrl] = useState('');
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const computeFinalPrice = (priceVal, discountVal, discountType) => {
     const p = Math.max(0, Number(priceVal) || 0);
@@ -209,7 +228,7 @@ export const SocialMediaServicesManager = () => {
 
   const openEditModal = (srv) => {
     const matchedCat = SERVICE_CATEGORIES.find(
-      (c) => c.submenuId === srv.navigationSubmenuId || c.submenuId === srv.categoryKey
+      (c) => c.key === srv.categoryKey || (c.menuId === srv.navigationMenuId && c.submenuId === srv.navigationSubmenuId) || c.submenuId === srv.navigationSubmenuId
     ) || SERVICE_CATEGORIES[0];
 
     const imgs = Array.isArray(srv.images) && srv.images.length > 0
@@ -220,7 +239,7 @@ export const SocialMediaServicesManager = () => {
     setFormData({
       ...EMPTY_FORM,
       ...srv,
-      categoryKey: matchedCat.submenuId,
+      categoryKey: matchedCat.key,
       navigationMenuId: srv.navigationMenuId || matchedCat.menuId,
       navigationMenuTitle: srv.navigationMenuTitle || matchedCat.menuTitle,
       navigationSubmenuId: srv.navigationSubmenuId || matchedCat.submenuId,
@@ -234,11 +253,11 @@ export const SocialMediaServicesManager = () => {
     setIsModalOpen(true);
   };
 
-  const handleCategoryChange = (submenuId) => {
-    const found = SERVICE_CATEGORIES.find((c) => c.submenuId === submenuId) || SERVICE_CATEGORIES[0];
+  const handleCategoryChange = (selectedKey) => {
+    const found = SERVICE_CATEGORIES.find((c) => c.key === selectedKey || c.submenuId === selectedKey) || SERVICE_CATEGORIES[0];
     setFormData((prev) => ({
       ...prev,
-      categoryKey: found.submenuId,
+      categoryKey: found.key,
       navigationMenuId: found.menuId,
       navigationMenuTitle: found.menuTitle,
       navigationSubmenuId: found.submenuId,
@@ -247,10 +266,11 @@ export const SocialMediaServicesManager = () => {
   };
 
   const applyTemplate = (tpl) => {
-    const matchedCat = SERVICE_CATEGORIES.find((c) => c.submenuId === tpl.categoryKey) || SERVICE_CATEGORIES[0];
+    const matchedCat = SERVICE_CATEGORIES.find((c) => c.key === tpl.categoryKey || c.submenuId === tpl.categoryKey) || SERVICE_CATEGORIES[0];
     setFormData((prev) => ({
       ...prev,
       ...tpl,
+      categoryKey: matchedCat.key,
       slug: tpl.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
       navigationMenuId: matchedCat.menuId,
       navigationMenuTitle: matchedCat.menuTitle,
@@ -287,9 +307,12 @@ export const SocialMediaServicesManager = () => {
         });
         if (res && (res.secureUrl || res.url)) {
           uploaded.push(res.secureUrl || res.url);
+        } else {
+          alert(res?.error || 'Image upload failed. Please try again.');
         }
       } catch (err) {
         console.warn('Service image upload failed:', err.message);
+        alert(`Image upload failed: ${err.message}`);
       }
     }
 
@@ -344,6 +367,8 @@ export const SocialMediaServicesManager = () => {
       await saveSocialMediaService(payload);
       setIsModalOpen(false);
       setEditingService(null);
+    } catch (err) {
+      alert(`Failed to save service: ${err?.message || 'Please check your connection and login.'}`);
     } finally {
       setSaving(false);
     }
@@ -657,7 +682,7 @@ export const SocialMediaServicesManager = () => {
                       className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
                     >
                       {SERVICE_CATEGORIES.map((c) => (
-                        <option key={c.submenuId} value={c.submenuId}>
+                        <option key={c.key} value={c.key}>
                           {c.label}
                         </option>
                       ))}
@@ -843,9 +868,13 @@ export const SocialMediaServicesManager = () => {
                   <h4 className="font-bold text-xs uppercase tracking-wider text-purple-700 flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4" /> Service Showcase Images ({formData.images?.length || 0})
                   </h4>
-                  <span className="text-[11px] font-semibold text-slate-400">
-                    Upload sample designs / thumbnails
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerOpen(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs border border-blue-200 flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <Cloud className="w-3.5 h-3.5" /> Select from Cloudinary
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -903,6 +932,16 @@ export const SocialMediaServicesManager = () => {
                       className="hidden"
                     />
                   </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerOpen(true)}
+                    className="aspect-square rounded-2xl border-2 border-dashed border-blue-200 hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50 flex flex-col items-center justify-center text-blue-600 cursor-pointer transition p-3 text-center"
+                  >
+                    <Cloud className="w-6 h-6 mb-1" />
+                    <span className="text-xs font-bold text-slate-800">Cloudinary Media</span>
+                    <span className="text-[10px] text-slate-500 font-semibold">Pick Existing</span>
+                  </button>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-dashed border-slate-200">
@@ -968,6 +1007,31 @@ export const SocialMediaServicesManager = () => {
           </form>
         </div>
       )}
+
+      {/* Cloudinary Already-Uploaded Media Picker Modal */}
+      <CloudinaryMediaPickerModal
+        isOpen={mediaPickerOpen}
+        onClose={() => setMediaPickerOpen(false)}
+        initialType="image"
+        multiple={true}
+        uploadFolder="social_media_services"
+        title="Select Showcase Images from Cloudinary"
+        onSelect={(pickedAssets) => {
+          const urls = (Array.isArray(pickedAssets) ? pickedAssets : [pickedAssets])
+            .map((a) => a?.url || a?.secureUrl)
+            .filter(Boolean);
+          if (urls.length > 0) {
+            setFormData((prev) => {
+              const merged = Array.from(new Set([...(prev.images || []), ...urls]));
+              return {
+                ...prev,
+                images: merged,
+                image: merged[0] || prev.image || ''
+              };
+            });
+          }
+        }}
+      />
     </div>
   );
 };

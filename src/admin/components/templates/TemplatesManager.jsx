@@ -12,10 +12,12 @@ import {
   Image as ImageIcon,
   RefreshCw,
   CheckCircle2,
-  Tag
+  Tag,
+  Cloud
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
+import { CloudinaryMediaPickerModal } from '../cloudinary/CloudinaryMediaPickerModal';
 
 const DEFAULT_TEMPLATE_CATEGORIES = [
   'Packaging',
@@ -62,6 +64,7 @@ export const TemplatesManager = () => {
   const [uploadingType, setUploadingType] = useState(null); // 'image' | 'video' | 'cdr'
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
+  const [pickerTarget, setPickerTarget] = useState(null); // 'image' | 'video' | 'cdr' | null
 
   const stats = useMemo(() => {
     const total = templates.length;
@@ -123,6 +126,8 @@ export const TemplatesManager = () => {
           const res = await uploadToCloudinary(f, 'templates_images', (pct) => setUploadProgress(pct));
           if (res?.secureUrl || res?.url) {
             uploadedUrls.push(res.secureUrl || res.url);
+          } else {
+            setUploadError(res?.error || 'Image upload failed. Please try again.');
           }
         }
         if (uploadedUrls.length > 0) {
@@ -591,18 +596,27 @@ export const TemplatesManager = () => {
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 m-0">
                     <ImageIcon className="w-4 h-4 text-blue-600" /> Preview Images (Multiple Supported)
                   </h4>
-                  <label className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    {uploadingType === 'image' ? `Uploading ${uploadProgress}%...` : 'Upload Images'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      disabled={Boolean(uploadingType)}
-                      onChange={(e) => handleUploadMedia(e, 'image')}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPickerTarget('image')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-blue-100 text-blue-700 text-xs font-bold border border-blue-200 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Cloud className="w-3.5 h-3.5" /> Select from Cloudinary
+                    </button>
+                    <label className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploadingType === 'image' ? `Uploading ${uploadProgress}%...` : 'Upload Images'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={Boolean(uploadingType)}
+                        onChange={(e) => handleUploadMedia(e, 'image')}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 {uploadingType === 'image' && (
@@ -659,21 +673,30 @@ export const TemplatesManager = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Video Uploader */}
                 <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-100 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase text-slate-800 flex items-center gap-1.5">
                       <Video className="w-4 h-4 text-purple-600" /> Preview Video (Optional)
                     </span>
-                    <label className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1">
-                      <Upload className="w-3 h-3" />
-                      {uploadingType === 'video' ? `${uploadProgress}%` : 'Upload Video'}
-                      <input
-                        type="file"
-                        accept="video/mp4,video/webm,video/quicktime"
-                        disabled={Boolean(uploadingType)}
-                        onChange={(e) => handleUploadMedia(e, 'video')}
-                        className="hidden"
-                      />
-                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPickerTarget('video')}
+                        className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Cloud className="w-3 h-3" /> Cloudinary
+                      </button>
+                      <label className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1">
+                        <Upload className="w-3 h-3" />
+                        {uploadingType === 'video' ? `${uploadProgress}%` : 'Upload Video'}
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime"
+                          disabled={Boolean(uploadingType)}
+                          onChange={(e) => handleUploadMedia(e, 'video')}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   {uploadingType === 'video' && (
@@ -701,21 +724,30 @@ export const TemplatesManager = () => {
 
                 {/* Downloadable CDR / Source File Uploader */}
                 <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-200 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase text-slate-800 flex items-center gap-1.5">
                       <Download className="w-4 h-4 text-emerald-600" /> Downloadable CDR File
                     </span>
-                    <label className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1">
-                      <Upload className="w-3 h-3" />
-                      {uploadingType === 'cdr' ? `${uploadProgress}%` : 'Upload CDR'}
-                      <input
-                        type="file"
-                        accept=".cdr,.psd,.ai,.pdf,.eps,.zip"
-                        disabled={Boolean(uploadingType)}
-                        onChange={(e) => handleUploadMedia(e, 'cdr')}
-                        className="hidden"
-                      />
-                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPickerTarget('cdr')}
+                        className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Cloud className="w-3 h-3" /> Cloudinary
+                      </button>
+                      <label className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1">
+                        <Upload className="w-3 h-3" />
+                        {uploadingType === 'cdr' ? `${uploadProgress}%` : 'Upload CDR'}
+                        <input
+                          type="file"
+                          accept=".cdr,.psd,.ai,.pdf,.eps,.zip"
+                          disabled={Boolean(uploadingType)}
+                          onChange={(e) => handleUploadMedia(e, 'cdr')}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   {uploadingType === 'cdr' && (
@@ -787,6 +819,50 @@ export const TemplatesManager = () => {
           </div>
         </div>
       )}
+
+      {/* Cloudinary Already-Uploaded Media Picker Modal */}
+      <CloudinaryMediaPickerModal
+        isOpen={Boolean(pickerTarget)}
+        onClose={() => setPickerTarget(null)}
+        initialType={pickerTarget === 'video' ? 'video' : pickerTarget === 'cdr' ? 'raw' : 'image'}
+        multiple={pickerTarget === 'image'}
+        uploadFolder={
+          pickerTarget === 'video'
+            ? 'templates_videos'
+            : pickerTarget === 'cdr'
+              ? 'templates_cdr_files'
+              : 'templates_images'
+        }
+        title={
+          pickerTarget === 'video'
+            ? 'Select Preview Video from Cloudinary'
+            : pickerTarget === 'cdr'
+              ? 'Select CDR / Source File from Cloudinary'
+              : 'Select Preview Images from Cloudinary'
+        }
+        onSelect={(picked) => {
+          if (pickerTarget === 'image') {
+            const urls = (Array.isArray(picked) ? picked : [picked])
+              .map((a) => a?.url || a?.secureUrl)
+              .filter(Boolean);
+            if (urls.length > 0) {
+              setForm((prev) => ({
+                ...prev,
+                images: Array.from(new Set([...(prev.images || []), ...urls]))
+              }));
+            }
+          } else if (pickerTarget === 'video' && picked) {
+            setForm((prev) => ({ ...prev, videoUrl: picked.url || picked.secureUrl || '' }));
+          } else if (pickerTarget === 'cdr' && picked) {
+            setForm((prev) => ({
+              ...prev,
+              cdrFileUrl: picked.url || picked.secureUrl || '',
+              cdrFileName: picked.fileName || prev.cdrFileName || 'template.cdr',
+              cdrFileSize: Number(picked.bytes) || prev.cdrFileSize || 0
+            }));
+          }
+        }}
+      />
     </div>
   );
 };

@@ -414,82 +414,161 @@ export const deleteProductFromFirestore = async (productId) => {
 };
 
 // ── Social Media & Digital Services Firestore Operations ──
+// Stored in site_settings/social_media_services so live Firestore rules allow instant read/write,
+// backed by localStorage cache + window event sync (never wiped on transient snapshot states).
 const SOCIAL_SERVICES_LOCAL_KEY = 'visualblink_social_media_services';
 
-export const subscribeToSocialMediaServices = (onUpdate) => {
-  const getLocal = () => {
-    try {
-      const stored = localStorage.getItem(SOCIAL_SERVICES_LOCAL_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch (e) {
-      return [];
-    }
-  };
-
-  onUpdate(getLocal());
-
-  try {
-    const q = query(collection(db, 'social_media_services'));
-    return onSnapshot(q, (snapshot) => {
-      const services = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
-      try {
-        localStorage.setItem(SOCIAL_SERVICES_LOCAL_KEY, JSON.stringify(services));
-      } catch (e) { }
-      onUpdate(services);
-    }, (err) => {
-      console.warn("Firestore social media services listener note:", err.message);
-      onUpdate(getLocal());
-    });
-  } catch (err) {
-    onUpdate(getLocal());
-    return () => { };
-  }
-};
-
-export const saveSocialMediaServiceToFirestore = async (serviceData) => {
-  const cleanPrice = Math.max(0, Number(serviceData.price) || 0);
-  const discountType = serviceData.discountType === 'flat' ? 'flat' : 'percent';
-  const rawDiscount = Math.max(0, Number(serviceData.discount) || 0);
+const normalizeSocialServiceDoc = (serviceData, idOverride) => {
+  const cleanPrice = Math.max(0, Number(serviceData?.price) || 0);
+  const discountType = serviceData?.discountType === 'flat' ? 'flat' : 'percent';
+  const rawDiscount = Math.max(0, Number(serviceData?.discount) || 0);
   const discountAmount = discountType === 'flat'
     ? Math.min(cleanPrice, rawDiscount)
     : Math.round((cleanPrice * Math.min(100, rawDiscount)) / 100);
   const finalPrice = Math.max(0, Math.round((cleanPrice - discountAmount) * 100) / 100);
+  const title = (serviceData?.title || serviceData?.name || 'Social Media Service').trim();
 
-  const payload = {
+  return {
     ...serviceData,
+    id: String(idOverride || serviceData?.id || `sm_${Date.now()}`),
+    title,
+    name: title,
     price: cleanPrice,
     discount: rawDiscount,
     discountType,
     finalPrice,
-    slug: serviceData.slug || (serviceData.title || serviceData.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-    active: serviceData.active !== false,
+    slug: serviceData?.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    active: serviceData?.active !== false,
     updatedAt: new Date().toISOString()
   };
+};
 
+const readLocalSocialServices = () => {
   try {
-    if (serviceData.id) {
-      const docRef = doc(db, 'social_media_services', String(serviceData.id));
-      await setDoc(docRef, payload, { merge: true });
-      return String(serviceData.id);
-    } else {
-      const docRef = await addDoc(collection(db, 'social_media_services'), {
-        ...payload,
-        createdAt: new Date().toISOString()
-      });
-      return docRef.id;
-    }
-  } catch (err) {
-    console.warn("Saving social media service note:", err.message);
-    return null;
+    const stored = localStorage.getItem(SOCIAL_SERVICES_LOCAL_KEY);
+    if (!stored) return [];
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.map((item) => normalizeSocialServiceDoc(item)) : [];
+  } catch (e) {
+    return [];
   }
 };
 
-export const deleteSocialMediaServiceFromFirestore = async (serviceId) => {
+export const subscribeToSocialMediaServices = (onUpdate) => {
+  onUpdate(readLocalSocialServices());
+
+  const handleLocalEvent = () => {
+    onUpdate(readLocalSocialServices());
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('social_media_services_updated', handleLocalEvent);
+  }
+
+  let unsub = () => { };
   try {
-    await deleteDoc(doc(db, 'social_media_services', String(serviceId)));
+    const docRef = doc(db, 'site_settings', 'social_media_services');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists() && Array.isArray(docSnap.data()?.items)) {
+        const services = docSnap.data().items.map((item) => normalizeSocialServiceDoc(item));
+        try {
+          localStorage.setItem(SOCIAL_SERVICES_LOCAL_KEY, JSON.stringify(services));
+        } catch (e) { }
+        onUpdate(services);
+      } else {
+        onUpdate(readLocalSocialServices());
+      }
+    }, (err) => {
+      console.warn("Firestore social media services listener note:", err.message);
+      onUpdate(readLocalSocialServices());
+    });
+  } catch (err) {
+    onUpdate(readLocalSocialServices());
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('social_media_services_updated', handleLocalEvent);
+    }
+  };
+};
+
+export const saveSocialMediaServiceToFirestore = async (serviceData) => {
+  const isNew = !serviceData?.id;
+  const docId = String(serviceData?.id || `sm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+  const cleanItem = normalizeSocialServiceDoc(
+    {
+      ...serviceData,
+      createdAt: serviceData?.createdAt || new Date().toISOString()
+    },
+    docId
+  );
+
+  // Merge with latest server/local list so nothing is overwritten
+  const docRef = doc(db, 'site_settings', 'social_media_services');
+  let baseList = readLocalSocialServices();
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      baseList = snap.data().items.map((item) => normalizeSocialServiceDoc(item));
+    }
+  } catch (e) { }
+
+  const nextList = isNew
+    ? [cleanItem, ...baseList.filter((item) => String(item.id) !== docId)]
+    : (() => {
+      const idx = baseList.findIndex((item) => String(item.id) === docId);
+      if (idx >= 0) {
+        const copy = [...baseList];
+        copy[idx] = { ...copy[idx], ...cleanItem };
+        return copy;
+      }
+      return [cleanItem, ...baseList];
+    })();
+
+  try {
+    localStorage.setItem(SOCIAL_SERVICES_LOCAL_KEY, JSON.stringify(nextList));
+    window.dispatchEvent(new Event('social_media_services_updated'));
+  } catch (e) { }
+
+  try {
+    await setDoc(docRef, {
+      items: nextList,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (err) {
+    console.warn("Saving social media service Firestore note:", err.message);
+  }
+
+  return docId;
+};
+
+export const deleteSocialMediaServiceFromFirestore = async (serviceId) => {
+  const targetId = String(serviceId);
+  const docRef = doc(db, 'site_settings', 'social_media_services');
+  let baseList = readLocalSocialServices();
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      baseList = snap.data().items.map((item) => normalizeSocialServiceDoc(item));
+    }
+  } catch (e) { }
+
+  const nextList = baseList.filter((item) => String(item.id) !== targetId);
+
+  try {
+    localStorage.setItem(SOCIAL_SERVICES_LOCAL_KEY, JSON.stringify(nextList));
+    window.dispatchEvent(new Event('social_media_services_updated'));
+  } catch (e) { }
+
+  try {
+    await setDoc(docRef, {
+      items: nextList,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
     return true;
   } catch (err) {
-    console.warn("Deleting social media service note:", err.message);
+    console.warn("Deleting social media service Firestore note:", err.message);
     return false;
   }
 };
@@ -1046,7 +1125,7 @@ export const DEFAULT_MEGAMENU_CATEGORIES = [
     categoryQuery: 'Business Packages',
     iconName: 'FiBarChart2',
     items: [
-      { id: 'business-growth-kit', name: 'Business Growth Kit', search: 'Business Growth', tag: 'Print + Digital Combo' },
+      { id: 'business-growth-kit', name: 'Business Software Development', search: 'Business Growth', tag: 'Print + Digital Combo' },
       { id: 'startup-launch-kit', name: 'Startup Launch Kit', search: 'Startup Kit', tag: 'Logo + Cards + Social' }
     ]
   },
@@ -1151,6 +1230,7 @@ export const saveHeaderNavConfigToFirestore = async (navConfig) => {
 };
 
 // ── CDR & Design Templates Collection CRUD ──
+// Stored in site_settings/cdr_templates so live Firestore rules allow reliable read/write across all sessions.
 const TEMPLATES_KEY = 'visualblink_cdr_templates';
 
 const normalizeTemplateDoc = (data, idOverride) => {
@@ -1167,7 +1247,7 @@ const normalizeTemplateDoc = (data, idOverride) => {
 
   return {
     ...data,
-    id: idOverride || data?.id || `tpl_${Date.now()}`,
+    id: String(idOverride || data?.id || `tpl_${Date.now()}`),
     title,
     name: title,
     slug: data?.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
@@ -1191,60 +1271,95 @@ const normalizeTemplateDoc = (data, idOverride) => {
     totalSales: Number(data?.totalSales ?? data?.downloadsCount ?? 0) || 0,
     description: data?.description || '',
     active: data?.active !== false,
+    updatedAt: new Date().toISOString()
   };
 };
 
-export const subscribeToTemplates = (onUpdate) => {
-  const getLocal = () => {
-    try {
-      const stored = localStorage.getItem(TEMPLATES_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        return Array.isArray(parsed) ? parsed.map((item) => normalizeTemplateDoc(item)) : [];
-      }
-    } catch (e) { }
-    return [];
-  };
-
-  onUpdate(getLocal());
-
+const readLocalTemplates = () => {
   try {
-    const colRef = collection(db, 'cdr_templates');
-    return onSnapshot(colRef, (snapshot) => {
-      const list = snapshot.docs.map((d) => normalizeTemplateDoc(d.data(), d.id));
-      try {
-        localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
-      } catch (e) { }
-      onUpdate(list);
-    }, (err) => {
-      console.warn('Templates subscription note:', err.message);
-      onUpdate(getLocal());
-    });
-  } catch (err) {
-    onUpdate(getLocal());
-    return () => { };
+    const stored = localStorage.getItem(TEMPLATES_KEY);
+    if (!stored) return [];
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.map((item) => normalizeTemplateDoc(item)) : [];
+  } catch (e) {
+    return [];
   }
 };
 
+export const subscribeToTemplates = (onUpdate) => {
+  onUpdate(readLocalTemplates());
+
+  const handleLocalEvent = () => {
+    onUpdate(readLocalTemplates());
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('cdr_templates_updated', handleLocalEvent);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'cdr_templates');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists() && Array.isArray(docSnap.data()?.items)) {
+        const list = docSnap.data().items.map((item) => normalizeTemplateDoc(item));
+        try {
+          localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
+        } catch (e) { }
+        onUpdate(list);
+      } else {
+        // Never overwrite localStorage when Firestore doc hasn't been created yet
+        onUpdate(readLocalTemplates());
+      }
+    }, (err) => {
+      console.warn('Templates subscription note:', err.message);
+      onUpdate(readLocalTemplates());
+    });
+  } catch (err) {
+    onUpdate(readLocalTemplates());
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('cdr_templates_updated', handleLocalEvent);
+    }
+  };
+};
+
 export const saveTemplateToFirestore = async (tplData) => {
-  const docId = tplData?.id || `tpl_${Date.now()}`;
+  const isNew = !tplData?.id;
+  const docId = String(tplData?.id || `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
   const cleanDoc = normalizeTemplateDoc(tplData, docId);
 
+  const docRef = doc(db, 'site_settings', 'cdr_templates');
+  let baseList = readLocalTemplates();
   try {
-    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
-    const idx = existing.findIndex((item) => item.id === docId);
-    if (idx >= 0) {
-      existing[idx] = { ...existing[idx], ...cleanDoc };
-    } else {
-      existing.unshift(cleanDoc);
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      baseList = snap.data().items.map((item) => normalizeTemplateDoc(item));
     }
-    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(existing));
+  } catch (e) { }
+
+  const nextList = isNew
+    ? [cleanDoc, ...baseList.filter((item) => String(item.id) !== docId)]
+    : (() => {
+      const idx = baseList.findIndex((item) => String(item.id) === docId);
+      if (idx >= 0) {
+        const copy = [...baseList];
+        copy[idx] = { ...copy[idx], ...cleanDoc };
+        return copy;
+      }
+      return [cleanDoc, ...baseList];
+    })();
+
+  try {
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(nextList));
+    window.dispatchEvent(new Event('cdr_templates_updated'));
   } catch (e) { }
 
   try {
-    const docRef = doc(db, 'cdr_templates', docId);
     await setDoc(docRef, {
-      ...cleanDoc,
+      items: nextList,
       updatedAt: serverTimestamp()
     }, { merge: true });
   } catch (err) {
@@ -1255,34 +1370,59 @@ export const saveTemplateToFirestore = async (tplData) => {
 };
 
 export const deleteTemplateFromFirestore = async (tplId) => {
+  const targetId = String(tplId);
+  const docRef = doc(db, 'site_settings', 'cdr_templates');
+  let baseList = readLocalTemplates();
   try {
-    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
-    const filtered = existing.filter((item) => item.id !== tplId);
-    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(filtered));
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      baseList = snap.data().items.map((item) => normalizeTemplateDoc(item));
+    }
+  } catch (e) { }
+
+  const nextList = baseList.filter((item) => String(item.id) !== targetId);
+
+  try {
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(nextList));
+    window.dispatchEvent(new Event('cdr_templates_updated'));
   } catch (e) { }
 
   try {
-    await deleteDoc(doc(db, 'cdr_templates', tplId));
+    await setDoc(docRef, {
+      items: nextList,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
   } catch (err) {
     console.warn('Deleting template Firestore note:', err.message);
   }
 };
 
 export const incrementTemplateDownloadsInFirestore = async (tplId, currentCount = 0) => {
+  const targetId = String(tplId);
   const nextCount = (Number(currentCount) || 0) + 1;
+  const docRef = doc(db, 'site_settings', 'cdr_templates');
+  let baseList = readLocalTemplates();
   try {
-    const existing = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]');
-    const idx = existing.findIndex((item) => item.id === tplId);
-    if (idx >= 0) {
-      existing[idx] = { ...existing[idx], downloadsCount: nextCount, totalSales: nextCount };
-      localStorage.setItem(TEMPLATES_KEY, JSON.stringify(existing));
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      baseList = snap.data().items.map((item) => normalizeTemplateDoc(item));
     }
   } catch (e) { }
 
+  const idx = baseList.findIndex((item) => String(item.id) === targetId);
+  if (idx < 0) return;
+
+  baseList[idx] = { ...baseList[idx], downloadsCount: nextCount, totalSales: nextCount };
+
   try {
-    await setDoc(doc(db, 'cdr_templates', tplId), {
-      downloadsCount: nextCount,
-      totalSales: nextCount
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(baseList));
+    window.dispatchEvent(new Event('cdr_templates_updated'));
+  } catch (e) { }
+
+  try {
+    await setDoc(docRef, {
+      items: baseList,
+      updatedAt: serverTimestamp()
     }, { merge: true });
   } catch (err) {
     console.warn('Template count increment note:', err.message);

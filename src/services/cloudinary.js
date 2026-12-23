@@ -56,12 +56,68 @@ async function compressImageToDataUrl(file, maxWidth = 1200, quality = 0.75) {
   });
 }
 
+const CLOUDINARY_CACHE_KEY = 'vb_uploaded_cloudinary_assets';
+
+function recordUploadedCloudinaryAsset(payload) {
+  try {
+    if (typeof window === 'undefined' || !payload?.secureUrl) return;
+    if (String(payload.secureUrl).startsWith('data:')) return;
+    const existing = JSON.parse(localStorage.getItem(CLOUDINARY_CACHE_KEY) || '[]');
+    const deduped = existing.filter((item) => item.url !== payload.secureUrl);
+    deduped.unshift({
+      publicId: payload.publicId,
+      url: payload.secureUrl,
+      secureUrl: payload.secureUrl,
+      resourceType: payload.cloudinaryResourceType || 'image',
+      format: payload.format || '',
+      bytes: payload.fileSize || payload.bytes || 0,
+      fileName: payload.originalFileName || payload.fileName || 'asset',
+      createdAt: payload.uploadedAt || new Date().toISOString()
+    });
+    localStorage.setItem(CLOUDINARY_CACHE_KEY, JSON.stringify(deduped.slice(0, 200)));
+  } catch { }
+}
+
+export async function fetchCloudinaryLibrary(resourceType = 'all') {
+  let cached = [];
+  try {
+    const raw = localStorage.getItem(CLOUDINARY_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) cached = parsed;
+    }
+  } catch { }
+
+  let remote = [];
+  try {
+    const res = await fetch(`/api/cloudinary?action=list&resourceType=${encodeURIComponent(resourceType)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.resources)) {
+        remote = data.resources;
+      }
+    }
+  } catch (err) {
+    console.warn('Cloudinary library fetch note:', err.message);
+  }
+
+  const seen = new Set();
+  const merged = [];
+  [...remote, ...cached].forEach((item) => {
+    const u = item?.secureUrl || item?.url;
+    if (!u || seen.has(u)) return;
+    seen.add(u);
+    merged.push(item);
+  });
+  return merged;
+}
+
 function buildUploadSuccessPayload(data, file, extension, fallbackResourceType) {
   const uploadedAt = new Date().toISOString();
   const isLargeFile = (file.size || 0) > LARGE_FILE_BYTES;
   const expiresAt = isLargeFile ? new Date(Date.now() + SEVEN_DAYS_MS).toISOString() : null;
 
-  return {
+  const payload = {
     success: true,
     secureUrl: data.secure_url,
     url: data.secure_url,
@@ -79,6 +135,8 @@ function buildUploadSuccessPayload(data, file, extension, fallbackResourceType) 
     isLargeFile,
     expiresAt
   };
+  recordUploadedCloudinaryAsset(payload);
+  return payload;
 }
 
 /**

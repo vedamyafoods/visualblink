@@ -25,9 +25,39 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /social_media_services/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /cdr_templates/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /homepage_categories/{document=**} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    match /homepage_stats/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /homepage_testimonials/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /homepage_blogs/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /newsletter_subscribers/{document=**} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
     }
 
     match /categories/{document=**} {

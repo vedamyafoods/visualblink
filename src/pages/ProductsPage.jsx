@@ -350,6 +350,15 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
         // Product has explicit navigation assignment!
         if (p.showInNavigation === false) {
           matchesCategory = false;
+        } else if (p.isSocialService) {
+          const activeTargetLower = `${activeNavMenu?.title || ''} ${activeCategory || ''} ${activeMenu || ''}`.toLowerCase();
+          const isSocialOrDigitalNav = activeTargetLower.includes('social') || activeTargetLower.includes('digital');
+          matchesCategory = (
+            isSocialOrDigitalNav ||
+            pMenuId === activeNavMenu?.id ||
+            createSlug(pMenuId) === createSlug(activeNavMenu?.id || '') ||
+            (pMenuTitle && createSlug(pMenuTitle) === createSlug(activeNavMenu?.title || activeCategory))
+          );
         } else if (activeNavMenu) {
           matchesCategory = (
             pMenuId === activeNavMenu.id ||

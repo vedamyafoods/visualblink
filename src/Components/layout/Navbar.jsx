@@ -279,7 +279,7 @@ const POPULAR_SERVICES = [
   },
   {
     id: 'business-growth-kit',
-    label: 'Business Growth Kit',
+    label: 'Business Software Development',
     menu: 'business-packages',
     submenu: 'business-growth-kit',
     category: 'Business Packages',
@@ -556,8 +556,8 @@ export function Navbar({ currentPage, setCurrentPage }) {
               src={BRANDING.logoUrl}
               alt={BRANDING.logoAlt}
               className="
-                h-15 sm:h-11 lg:h-25
-                w-auto object-contain
+                h-15 sm:h-15 lg:h-15 xl:h-18
+                w-auto object-contain max-w-[120px] sm:max-w-[155px]
                 transition-transform
                 group-hover:scale-103
               "
@@ -571,12 +571,13 @@ export function Navbar({ currentPage, setCurrentPage }) {
             aria-label="Main navigation"
             className="
               hidden lg:flex flex-1 min-w-0
-              items-center justify-center px-1
+              items-center justify-center overflow-hidden px-1
             "
           >
 
             <div className="
-              flex items-center gap-1.5 xl:gap-2.5
+              flex items-center gap-0.5 xl:gap-1.5 2xl:gap-2
+              overflow-x-auto no-scrollbar
               max-w-full py-0.5
             ">
 
@@ -604,7 +605,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     onClick={() => handleCategoryClick(catData)}
                     className={`
                       group flex flex-col items-center justify-center
-                      gap-1 px-2.5 xl:px-3 py-1.5
+                      gap-1 px-2 xl:px-2.5 py-1.5
                       rounded-xl transition-all
                       border-none bg-transparent cursor-pointer shrink-0
                       ${isHovered
@@ -615,7 +616,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   >
 
                     <span className={`
-                      w-8 h-8 rounded-xl
+                      w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl
                       ${bg} ${text}
                       flex items-center justify-center
                       transition-transform group-hover:scale-105
@@ -625,8 +626,8 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     </span>
 
                     <span className="
-                      flex items-center gap-1
-                      text-[12px] xl:text-[13px]
+                      flex items-center gap-0.5
+                      text-[11.5px] xl:text-[12.5px]
                       font-bold text-slate-800
                       group-hover:text-[#025afc]
                       leading-tight text-center whitespace-nowrap
@@ -659,18 +660,17 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   type="button"
                   onMouseEnter={() => setHoveredDropdown(null)}
                   onClick={() => handleLinkClick('templates')}
-                  className={`group flex flex-col items-center justify-center gap-1 px-2.5 xl:px-3 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${
-                    currentPage === 'templates'
+                  className={`group flex flex-col items-center justify-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${currentPage === 'templates'
                       ? 'bg-emerald-50/80'
                       : 'bg-transparent hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
-                  <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 flex items-center justify-center transition-transform shadow-2xs">
+                  <span className="w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 flex items-center justify-center transition-transform shadow-2xs">
                     <FiLayout className="w-4 h-4" />
                   </span>
-                  <span className={`flex items-center gap-1 text-[12px] xl:text-[13px] font-bold leading-tight whitespace-nowrap ${currentPage === 'templates' ? 'text-emerald-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
+                  <span className={`flex items-center gap-1 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${currentPage === 'templates' ? 'text-emerald-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
                     <span>{templatesNavLabel}</span>
-                    <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-extrabold uppercase">
+                    <span className="px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[8.5px] font-extrabold uppercase">
                       CDR
                     </span>
                   </span>
@@ -697,7 +697,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   }
                   className={`
                     group flex flex-col items-center justify-center
-                    gap-1 px-2.5 xl:px-3 py-1.5
+                    gap-1 px-2 xl:px-2.5 py-1.5
                     rounded-xl transition-all
                     border-none cursor-pointer shrink-0
                     ${hoveredDropdown?.isMoreMenu
@@ -706,11 +706,11 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     }
                   `}
                 >
-                  <span className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-[#025afc] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
+                  <span className="w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-[#025afc] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
                     <FiGrid className="w-4 h-4" />
                   </span>
 
-                  <span className={`flex items-center gap-1 text-[12px] xl:text-[13px] font-bold leading-tight whitespace-nowrap ${hoveredDropdown?.isMoreMenu ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
+                  <span className={`flex items-center gap-0.5 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${hoveredDropdown?.isMoreMenu ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
                     <span>{moreNavLabel}</span>
                     <FiChevronDown
                       className={`w-3.5 h-3.5 shrink-0 transition-transform ${hoveredDropdown?.isMoreMenu ? 'rotate-180 text-[#025afc]' : 'text-slate-500'}`}
@@ -729,8 +729,8 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   }
                   onClick={() => handleCategoryClick(hlCat)}
                   className="
-                    group relative flex items-center gap-2
-                    px-3.5 py-2 ml-0.5
+                    group relative flex items-center gap-1.5 xl:gap-2
+                    px-2.5 xl:px-3 py-1.5 ml-0.5
                     rounded-2xl
                     bg-gradient-to-r from-[#025afc]/10 via-[#6a32f0]/10 to-pink-500/12
                     hover:from-[#025afc] hover:via-[#6a32f0] hover:to-pink-500
@@ -740,7 +740,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   "
                 >
                   <span className="
-                    w-7 h-7 rounded-xl
+                    w-6.5 h-6.5 xl:w-7 xl:h-7 rounded-xl
                     bg-gradient-to-br from-[#025afc] via-[#6a32f0] to-pink-500
                     group-hover:bg-white/20
                     text-white
@@ -750,10 +750,10 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   </span>
 
                   <div className="text-left leading-tight">
-                    <span className="block text-[12px] xl:text-[13px] font-extrabold tracking-tight text-[#4c1d95] group-hover:text-white whitespace-nowrap">
+                    <span className="block text-[11.5px] xl:text-[12.5px] font-extrabold tracking-tight text-[#4c1d95] group-hover:text-white whitespace-nowrap">
                       {hlCat.title}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-pink-600 group-hover:text-white/90">
+                    <span className="inline-flex items-center gap-1 text-[9px] xl:text-[9.5px] font-extrabold uppercase tracking-wider text-pink-600 group-hover:text-white/90 whitespace-nowrap">
                       <FiZap className="w-2.5 h-2.5 fill-current" /> {hlCat.highlightTag || hlCat.badge || 'Growth Studio'}
                     </span>
                   </div>
@@ -783,36 +783,39 @@ export function Navbar({ currentPage, setCurrentPage }) {
               className="
                 bg-[#18b865] hover:bg-[#149e56]
                 text-white inline-flex items-center justify-center
-                gap-1.5 font-bold
-                text-[12px] xl:text-[13px]
-                px-2.5 py-2 sm:px-3.5 sm:py-2 xl:px-4
+                gap-1 sm:gap-1.5 font-bold
+                text-[11px] sm:text-[12px] xl:text-[12.5px]
+                px-2.5 py-1.5 sm:px-3 sm:py-2 xl:px-3.5
                 rounded-full shadow-sm hover:shadow-md
                 cursor-pointer border-none transition-all shrink-0
               "
               title="Get Free Consultation on WhatsApp"
             >
 
-              <FaWhatsapp className="w-4 h-4 shrink-0" />
+              <FaWhatsapp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
 
-              <span className="inline whitespace-nowrap">
+              <span className="sm:hidden whitespace-nowrap">
+                Designer
+              </span>
+              <span className="hidden sm:inline whitespace-nowrap">
                 Need a Designer ?
               </span>
 
             </button>
 
 
-            {/* Search */}
+            {/* Search (hidden on <md since full-width mobile search bar renders right below) */}
 
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
               className="
-                w-9 h-9 rounded-xl
+                hidden md:flex w-9 h-9 rounded-xl
                 bg-slate-100 hover:bg-blue-50
                 text-slate-700 hover:text-[#025afc]
                 transition cursor-pointer
                 border border-slate-200/70
-                flex items-center justify-center shrink-0
+                items-center justify-center shrink-0
               "
               title="Search products & services..."
               aria-label="Search"
@@ -955,161 +958,161 @@ export function Navbar({ currentPage, setCurrentPage }) {
           ? hoveredDropdown.moreCategories?.length > 0
           : hoveredDropdown.catData?.items?.length > 0) && (
 
-        <div
-          onMouseEnter={cancelCloseDropdown}
-          onMouseLeave={scheduleCloseDropdown}
-          style={{
-            left: `${hoveredDropdown.left}px`,
-            top: `${hoveredDropdown.top}px`
-          }}
-          className={`hidden lg:block absolute z-50 pt-1 ${hoveredDropdown.isMoreMenu ? 'w-[420px]' : 'w-64'}`}
-        >
+          <div
+            onMouseEnter={cancelCloseDropdown}
+            onMouseLeave={scheduleCloseDropdown}
+            style={{
+              left: `${hoveredDropdown.left}px`,
+              top: `${hoveredDropdown.top}px`
+            }}
+            className={`hidden lg:block absolute z-50 pt-1 ${hoveredDropdown.isMoreMenu ? 'w-[420px]' : 'w-64'}`}
+          >
 
-          {hoveredDropdown.isMoreMenu ? (
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-3 space-y-2">
-              <div className="text-[10.5px] font-bold text-[#025afc] uppercase tracking-wider px-2 py-1 border-b border-slate-100 flex items-center justify-between">
-                <span>More Print &amp; Gifting Categories</span>
-                <span className="text-[10px] text-slate-400 font-semibold">
-                  {hoveredDropdown.moreCategories.length} categories
-                </span>
-              </div>
+            {hoveredDropdown.isMoreMenu ? (
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-3 space-y-2">
+                <div className="text-[10.5px] font-bold text-[#025afc] uppercase tracking-wider px-2 py-1 border-b border-slate-100 flex items-center justify-between">
+                  <span>More Print &amp; Gifting Categories</span>
+                  <span className="text-[10px] text-slate-400 font-semibold">
+                    {hoveredDropdown.moreCategories.length} categories
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-2 gap-2 max-h-[65vh] overflow-y-auto pr-0.5">
-                {hoveredDropdown.moreCategories.map((extraCat, cIdx) => {
-                  const { Icon, bg, text } = getCategoryVisual(extraCat)
-                  const extraSubItems = extraCat.items || []
-                  const catId = extraCat.id || createSlug(extraCat.title)
+                <div className="grid grid-cols-2 gap-2 max-h-[65vh] overflow-y-auto pr-0.5">
+                  {hoveredDropdown.moreCategories.map((extraCat, cIdx) => {
+                    const { Icon, bg, text } = getCategoryVisual(extraCat)
+                    const extraSubItems = extraCat.items || []
+                    const catId = extraCat.id || createSlug(extraCat.title)
 
-                  return (
-                    <div
-                      key={catId || cIdx}
-                      className="rounded-xl border border-slate-100 hover:border-blue-200 bg-slate-50/50 hover:bg-blue-50/40 p-2.5 transition-colors space-y-1.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleCategoryClick(extraCat)}
-                        className="w-full flex items-center gap-2 text-left bg-transparent border-none p-0 cursor-pointer group"
+                    return (
+                      <div
+                        key={catId || cIdx}
+                        className="rounded-xl border border-slate-100 hover:border-blue-200 bg-slate-50/50 hover:bg-blue-50/40 p-2.5 transition-colors space-y-1.5"
                       >
-                        <span className={`w-7 h-7 rounded-lg ${bg} ${text} flex items-center justify-center shrink-0`}>
-                          <Icon className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-[12.5px] font-bold text-slate-800 group-hover:text-[#025afc] truncate">
-                          {extraCat.title}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCategoryClick(extraCat)}
+                          className="w-full flex items-center gap-2 text-left bg-transparent border-none p-0 cursor-pointer group"
+                        >
+                          <span className={`w-7 h-7 rounded-lg ${bg} ${text} flex items-center justify-center shrink-0`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="text-[12.5px] font-bold text-slate-800 group-hover:text-[#025afc] truncate">
+                            {extraCat.title}
+                          </span>
+                        </button>
 
-                      {extraSubItems.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pl-9">
-                          {extraSubItems.slice(0, 3).map((sub, sIdx) => {
-                            const subId = sub.id || createSlug(sub.name)
-                            return (
-                              <button
-                                key={subId || sIdx}
-                                type="button"
-                                onClick={() =>
-                                  handleLinkClick(
-                                    'products',
-                                    {
-                                      menu: catId,
-                                      submenu: subId,
-                                      category: extraCat.categoryQuery || extraCat.title,
-                                      subcategory: createSlug(sub.name)
-                                    },
-                                    '#catalog'
-                                  )
-                                }
-                                className="text-[10.5px] font-semibold text-slate-500 hover:text-[#025afc] bg-white border border-slate-200/80 hover:border-blue-300 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors"
-                              >
-                                {sub.name}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                        {extraSubItems.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pl-9">
+                            {extraSubItems.slice(0, 3).map((sub, sIdx) => {
+                              const subId = sub.id || createSlug(sub.name)
+                              return (
+                                <button
+                                  key={subId || sIdx}
+                                  type="button"
+                                  onClick={() =>
+                                    handleLinkClick(
+                                      'products',
+                                      {
+                                        menu: catId,
+                                        submenu: subId,
+                                        category: extraCat.categoryQuery || extraCat.title,
+                                        subcategory: createSlug(sub.name)
+                                      },
+                                      '#catalog'
+                                    )
+                                  }
+                                  className="text-[10.5px] font-semibold text-slate-500 hover:text-[#025afc] bg-white border border-slate-200/80 hover:border-blue-300 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors"
+                                >
+                                  {sub.name}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="
+            ) : (
+              <div className="
               bg-white border border-slate-200
               rounded-2xl shadow-xl p-2.5 space-y-1
             ">
 
-              <div className="
+                <div className="
                 text-[10.5px] font-bold text-[#025afc]
                 uppercase tracking-wider px-2.5 py-1.5
                 border-b border-slate-100 mb-1
                 flex items-center justify-between
               ">
-                <span>{hoveredDropdown.catData.title}</span>
+                  <span>{hoveredDropdown.catData.title}</span>
 
-                <span className="
+                  <span className="
                   text-[10px] text-slate-400 font-semibold
                 ">
-                  {hoveredDropdown.catData.items.length} items
-                </span>
-              </div>
+                    {hoveredDropdown.catData.items.length} items
+                  </span>
+                </div>
 
-              {hoveredDropdown.catData.items.map((sub, sIdx) => {
+                {hoveredDropdown.catData.items.map((sub, sIdx) => {
 
-                const catId =
-                  hoveredDropdown.catData.id ||
-                  createSlug(hoveredDropdown.catData.title)
+                  const catId =
+                    hoveredDropdown.catData.id ||
+                    createSlug(hoveredDropdown.catData.title)
 
-                const subId = sub.id || createSlug(sub.name)
+                  const subId = sub.id || createSlug(sub.name)
 
-                return (
-                  <button
-                    key={subId || sIdx}
-                    type="button"
-                    onClick={() =>
-                      handleLinkClick(
-                        'products',
-                        {
-                          menu: catId,
-                          submenu: subId,
-                          category:
-                            hoveredDropdown.catData.categoryQuery ||
-                            hoveredDropdown.catData.title,
-                          subcategory: createSlug(sub.name)
-                        },
-                        '#catalog'
-                      )
-                    }
-                    className="
+                  return (
+                    <button
+                      key={subId || sIdx}
+                      type="button"
+                      onClick={() =>
+                        handleLinkClick(
+                          'products',
+                          {
+                            menu: catId,
+                            submenu: subId,
+                            category:
+                              hoveredDropdown.catData.categoryQuery ||
+                              hoveredDropdown.catData.title,
+                            subcategory: createSlug(sub.name)
+                          },
+                          '#catalog'
+                        )
+                      }
+                      className="
                       block w-full text-left
                       px-3 py-2 rounded-xl
                       hover:bg-blue-50/70 transition-colors
                       border-none bg-transparent cursor-pointer group
                     "
-                  >
+                    >
 
-                    <span className="
+                      <span className="
                       block text-[13px] font-bold
                       text-slate-800 group-hover:text-[#025afc]
                     ">
-                      {sub.name}
-                    </span>
+                        {sub.name}
+                      </span>
 
-                    {sub.tag && (
-                      <span className="
+                      {sub.tag && (
+                        <span className="
                         block text-[11px]
                         font-medium text-slate-400
                       ">
-                        {sub.tag}
-                      </span>
-                    )}
+                          {sub.tag}
+                        </span>
+                      )}
 
-                  </button>
-                )
-              })}
+                    </button>
+                  )
+                })}
 
-            </div>
-          )}
-        </div>
-      )}
+              </div>
+            )}
+          </div>
+        )}
 
 
       {/* ==========================================

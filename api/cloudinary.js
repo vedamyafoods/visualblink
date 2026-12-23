@@ -123,6 +123,61 @@ export default async function handler(req, res) {
         const body = req.body || {};
         const action = req.query?.action || body.action;
 
+        // 0. List existing assets from Cloudinary Admin API (images, videos, raw/CDR files)
+        if (action === 'list') {
+            const requestedType = req.query?.resourceType || body.resourceType || 'all';
+            const typesToFetch = requestedType === 'all'
+                ? ['image', 'video', 'raw']
+                : [requestedType];
+
+            const authHeader = `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`;
+            const collected = [];
+
+            for (const rType of typesToFetch) {
+                try {
+                    const listUrl = `https://api.cloudinary.com/v1_1/${cloudName}/resources/${rType}?max_results=80&direction=desc`;
+                    const listRes = await fetch(listUrl, {
+                        headers: { Authorization: authHeader }
+                    });
+                    if (listRes.ok) {
+                        const listData = await listRes.json();
+                        const items = Array.isArray(listData.resources) ? listData.resources : [];
+                        items.forEach((item) => {
+                            const url = item.secure_url || item.url;
+                            if (!url) return;
+                            const parts = (item.public_id || '').split('/');
+                            const rawName = parts[parts.length - 1] || item.public_id || 'asset';
+                            const fileName = item.format && !rawName.toLowerCase().endsWith(`.${item.format.toLowerCase()}`)
+                                ? `${rawName}.${item.format}`
+                                : rawName;
+                            collected.push({
+                                publicId: item.public_id,
+                                url,
+                                secureUrl: url,
+                                resourceType: item.resource_type || rType,
+                                format: item.format || '',
+                                bytes: item.bytes || 0,
+                                width: item.width || null,
+                                height: item.height || null,
+                                folder: item.folder || '',
+                                fileName,
+                                createdAt: item.created_at || ''
+                            });
+                        });
+                    }
+                } catch (listErr) {
+                    console.warn(`[Cloudinary List ${rType}] note:`, listErr.message);
+                }
+            }
+
+            collected.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+            return res.status(200).json({
+                success: true,
+                resources: collected
+            });
+        }
+
         // 1. Delete single design file from Cloudinary + mark deleted in Firestore order
         if (action === 'delete') {
             const { publicId, resourceType, orderDocId, fileUrl, fileName } = body;
