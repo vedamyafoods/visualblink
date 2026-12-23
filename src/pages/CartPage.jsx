@@ -76,7 +76,7 @@ export function CartPage({ setCurrentPage }) {
   const netSubtotal = Math.max(0, subtotal - couponDiscount);
   const totalTax = Math.round((netSubtotal * 18) / 100);
   const expressFee = isExpress ? APP_CONFIG.EXPRESS_SHIPPING_FEE : 0;
-  const shipping = subtotal > APP_CONFIG.FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : APP_CONFIG.STANDARD_SHIPPING_FEE;
+  const shipping = 0;
   const grandTotal = Math.max(0, Math.round(netSubtotal + totalTax + expressFee + shipping));
 
 
@@ -328,12 +328,12 @@ export function CartPage({ setCurrentPage }) {
                     </div>
                   )}
 
-                  <div className="flex justify-between">
+                  {/* <div className="flex justify-between">
                     <span>Estimated Shipping</span>
                     <span className="font-bold text-slate-900">
                       {shipping === 0 ? <strong className="text-emerald-600 uppercase font-bold">FREE</strong> : `₹${shipping}`}
                     </span>
-                  </div>
+                  </div> */}
                 </div>
 
                 {/* Grand Total */}
