@@ -112,11 +112,23 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
 
 
-  // Resolve Default Order Quantity dynamically from product configuration (no hardcoded 100 fallback)
+  // Resolve Minimum Allowed Quantity (Lock) & Default Order Quantity dynamically from product config
+  const resolveMinOrderQuantity = (prod) => {
+    const raw = prod?.minOrderQty ?? prod?.defaultOrderQuantity ?? prod?.tieredPricing?.[0]?.tierMin;
+    const parsed = parseInt(raw, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+  };
+
+  const minOrderQty = resolveMinOrderQuantity(product);
+  const allowCustomQty = product?.allowCustomQuantity !== false;
+  const customQtyStep = Math.max(1, parseInt(product?.customQuantityStep, 10) || 1);
+  const capAtNextTier = product?.capAtNextTier !== false;
+
   const resolveDefaultOrderQuantity = (prod) => {
     const raw = prod?.defaultOrderQuantity ?? prod?.minOrderQty ?? prod?.tieredPricing?.[0]?.tierMin;
     const parsed = parseInt(raw, 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+    const safe = Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+    return Math.max(minOrderQty, safe);
   };
 
   const defaultOrderQty = resolveDefaultOrderQuantity(product);
@@ -129,17 +141,17 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
   }, [product?.tieredPricing]);
 
   const [isCustomQty, setIsCustomQty] = useState(() =>
-    validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false
+    allowCustomQty && validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false
   );
   const [customQtyInput, setCustomQtyInput] = useState(String(defaultOrderQty));
   const [quantity, setQuantity] = useState(defaultOrderQty);
 
-  // Sync quantity whenever product or its saved defaultOrderQuantity changes
+  // Sync quantity whenever product or its saved default/min qty changes
   useEffect(() => {
     setQuantity(defaultOrderQty);
     setCustomQtyInput(String(defaultOrderQty));
-    setIsCustomQty(validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false);
-  }, [product?.id, defaultOrderQty, validTiers]);
+    setIsCustomQty(allowCustomQty && validTiers.length > 0 ? !validTiers.some((t) => Number(t.tierMin) === defaultOrderQty) : false);
+  }, [product?.id, defaultOrderQty, validTiers, allowCustomQty]);
 
   // Reset uploaded design files & notes only when switching to a different product
   useEffect(() => {
@@ -360,9 +372,10 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
   const hasDynamicFields = effectiveCustomSections.some(sec => sec.enabled !== false && sec.fields && sec.fields.length > 0);
 
-  // Price Calculation including dynamic fields & custom area
+  // Price Calculation including dynamic fields, custom area, min qty lock & next-tier cap
   const calculateUnitAndTotal = () => {
-    const validQty = Math.max(1, parseInt(quantity, 10) || defaultOrderQty || 1);
+    const parsedRaw = parseInt(quantity, 10);
+    const validQty = Math.max(minOrderQty, Number.isInteger(parsedRaw) && parsedRaw >= 1 ? parsedRaw : defaultOrderQty);
     const rawBasePrice = Math.max(0, Number(product.basePrice ?? product.price ?? 0) || 0);
     const baseUnitPrice = activeTier
       ? Math.max(0, Number(activeTier.pricePerUnit ?? 0) || 0)
@@ -414,12 +427,37 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
       totalModifiers += areaPriceVal;
     }
 
-    const netUnit = Math.max(0, Math.round((baseUnitPrice + totalModifiers) * 100) / 100);
-    const total = Math.max(0, Math.round(netUnit * validQty * 100) / 100);
-    return { validQty, baseUnitPrice, netUnit, total };
+    const rawNetUnit = Math.max(0, Math.round((baseUnitPrice + totalModifiers) * 100) / 100);
+    const rawTotal = Math.max(0, Math.round(rawNetUnit * validQty * 100) / 100);
+
+    // Smart Next-Tier Price Cap: prevents lower custom qty (e.g. 499 pcs) from costing more than higher tier (e.g. 500 pcs)
+    let total = rawTotal;
+    let netUnit = rawNetUnit;
+    let tierCapUpgrade = null;
+
+    if (capAtNextTier && product?.enableTieredPricing !== false && validTiers.length > 0) {
+      const nextHigherTier = validTiers.find((t) => Number(t.tierMin) > validQty);
+      if (nextHigherTier) {
+        const nextTierBase = Math.max(0, Number(nextHigherTier.pricePerUnit ?? 0) || 0);
+        const nextTierUnit = Math.max(0, Math.round((nextTierBase + totalModifiers) * 100) / 100);
+        const nextTierMinTotal = Math.max(0, Math.round(nextTierUnit * Number(nextHigherTier.tierMin) * 100) / 100);
+
+        if (rawTotal > nextTierMinTotal) {
+          total = nextTierMinTotal;
+          netUnit = Math.round((total / validQty) * 100) / 100;
+          tierCapUpgrade = {
+            targetQty: Number(nextHigherTier.tierMin),
+            targetTotal: nextTierMinTotal,
+            originalTotal: rawTotal
+          };
+        }
+      }
+    }
+
+    return { validQty, baseUnitPrice, netUnit, total, tierCapUpgrade };
   };
 
-  const { validQty, baseUnitPrice: resolvedBaseUnitPrice, netUnit: unitPrice, total: totalPrice } = calculateUnitAndTotal();
+  const { validQty, baseUnitPrice: resolvedBaseUnitPrice, netUnit: unitPrice, total: totalPrice, tierCapUpgrade } = calculateUnitAndTotal();
   const pUnit = product.unit || 'pcs';
   const unitSingular = pUnit === 'pcs' ? 'pc' : pUnit.replace(/s$/, '');
 
@@ -519,6 +557,14 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
 
 
   const handleAddToCart = () => {
+    const typedQty = parseInt(customQtyInput, 10);
+    if (minOrderQty > 1 && (!Number.isInteger(typedQty) || typedQty < minOrderQty) && quantity < minOrderQty) {
+      setCustomQtyInput(String(minOrderQty));
+      setQuantity(minOrderQty);
+      alert(`Minimum order quantity for this product is ${minOrderQty} ${pUnit}.`);
+      return;
+    }
+
     if (uploadingFront || uploadingBack) {
       alert("Please wait for your design file upload to finish before adding to cart.");
       return;
@@ -959,132 +1005,175 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                       })}
                     </div>
 
-                    {/* Custom Quantity Option Toggle */}
-                    <div className="pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setIsCustomQty(!isCustomQty)}
-                        className="text-[12.5px] font-bold text-[#025afc] hover:underline bg-transparent border-none cursor-pointer p-0"
-                      >
-                        {isCustomQty ? '← Select Preset Quantity Cards' : '+ Enter Custom Quantity'}
-                      </button>
+                    {/* Custom Quantity Option Toggle (Respects Admin Allow Custom Quantity setting) */}
+                    {allowCustomQty && (
+                      <div className="pt-0.5 space-y-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setIsCustomQty(!isCustomQty)}
+                          className="text-[12.5px] font-bold text-[#025afc] hover:underline bg-transparent border-none cursor-pointer p-0"
+                        >
+                          {isCustomQty ? '← Select Preset Quantity Cards' : '+ Enter Custom Quantity'}
+                        </button>
 
-                      {isCustomQty && (
-                        <div className="mt-2.5 p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                          <label htmlFor="customQtyField" className="font-bold text-[13px] text-slate-700 shrink-0">
-                            Custom Quantity ({pUnit}):
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = Math.max(1, validQty - 1);
-                                setCustomQtyInput(String(next));
-                                setQuantity(next);
-                              }}
-                              className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] cursor-pointer flex items-center justify-center"
-                            >
-                              -
-                            </button>
-                            <input
-                              id="customQtyField"
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={customQtyInput}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                setCustomQtyInput(raw);
-                                const parsed = parseInt(raw, 10);
-                                if (Number.isInteger(parsed) && parsed >= 1) {
-                                  setQuantity(parsed);
-                                }
-                              }}
-                              onBlur={() => {
-                                const parsed = parseInt(customQtyInput, 10);
-                                const safe = Number.isInteger(parsed) && parsed >= 1 ? parsed : defaultOrderQty;
-                                setCustomQtyInput(String(safe));
-                                setQuantity(safe);
-                              }}
-                              className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = validQty + 1;
-                                setCustomQtyInput(String(next));
-                                setQuantity(next);
-                              }}
-                              className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] cursor-pointer flex items-center justify-center"
-                            >
-                              +
-                            </button>
+                        {isCustomQty && (
+                          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <label htmlFor="customQtyField" className="font-bold text-[13px] text-slate-700 shrink-0 block">
+                                Custom Quantity ({pUnit}):
+                              </label>
+                              {minOrderQty > 1 && (
+                                <span className="text-[11px] font-semibold text-amber-700">
+                                  Min order: {minOrderQty} {pUnit}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={validQty <= minOrderQty}
+                                onClick={() => {
+                                  const next = Math.max(minOrderQty, validQty - customQtyStep);
+                                  setCustomQtyInput(String(next));
+                                  setQuantity(next);
+                                }}
+                                className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] disabled:opacity-40 cursor-pointer flex items-center justify-center"
+                              >
+                                -
+                              </button>
+                              <input
+                                id="customQtyField"
+                                type="number"
+                                min={minOrderQty}
+                                step={customQtyStep}
+                                value={customQtyInput}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setCustomQtyInput(raw);
+                                  const parsed = parseInt(raw, 10);
+                                  if (Number.isInteger(parsed) && parsed >= minOrderQty) {
+                                    setQuantity(parsed);
+                                  }
+                                }}
+                                onBlur={() => {
+                                  const parsed = parseInt(customQtyInput, 10);
+                                  const safe = Number.isInteger(parsed) && parsed >= minOrderQty ? parsed : minOrderQty;
+                                  setCustomQtyInput(String(safe));
+                                  setQuantity(safe);
+                                }}
+                                className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = validQty + customQtyStep;
+                                  setCustomQtyInput(String(next));
+                                  setQuantity(next);
+                                }}
+                                className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] cursor-pointer flex items-center justify-center"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Smart Next-Tier Cap / Upgrade Hint */}
+                    {tierCapUpgrade && (
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-emerald-900">
+                          Price capped at ₹{tierCapUpgrade.targetTotal.toFixed(2)} — ordering{' '}
+                          <strong>{tierCapUpgrade.targetQty} {pUnit}</strong> costs the exact same!
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomQty(false);
+                            setQuantity(tierCapUpgrade.targetQty);
+                            setCustomQtyInput(String(tierCapUpgrade.targetQty));
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11.5px] border-none cursor-pointer shrink-0"
+                        >
+                          Switch to {tierCapUpgrade.targetQty} {pUnit}
+                        </button>
+                      </div>
+                    )}
                   </>
                 ) : (
-                  /* Direct Admin-Configured Quantity Input (no hardcoded 100 pcs / ₹5 card) */
-                  <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = Math.max(1, validQty - 1);
-                          setCustomQtyInput(String(next));
-                          setQuantity(next);
-                        }}
-                        aria-label="Decrease quantity"
-                        className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] transition cursor-pointer flex items-center justify-center"
-                      >
-                        -
-                      </button>
-                      <input
-                        id="productQtyInput"
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={customQtyInput}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCustomQtyInput(raw);
-                          const parsed = parseInt(raw, 10);
-                          if (Number.isInteger(parsed) && parsed >= 1) {
-                            setQuantity(parsed);
-                          }
-                        }}
-                        onBlur={() => {
-                          const parsed = parseInt(customQtyInput, 10);
-                          const safe = Number.isInteger(parsed) && parsed >= 1 ? parsed : defaultOrderQty;
-                          setCustomQtyInput(String(safe));
-                          setQuantity(safe);
-                        }}
-                        className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = validQty + 1;
-                          setCustomQtyInput(String(next));
-                          setQuantity(next);
-                        }}
-                        aria-label="Increase quantity"
-                        className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] transition cursor-pointer flex items-center justify-center"
-                      >
-                        +
-                      </button>
-                      <span className="text-[13px] font-bold text-slate-600">{pUnit}</span>
+                  /* Direct Admin-Configured Quantity Input (Enforces minOrderQty lock) */
+                  <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={validQty <= minOrderQty}
+                          onClick={() => {
+                            const next = Math.max(minOrderQty, validQty - customQtyStep);
+                            setCustomQtyInput(String(next));
+                            setQuantity(next);
+                          }}
+                          aria-label="Decrease quantity"
+                          className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] disabled:opacity-40 transition cursor-pointer flex items-center justify-center"
+                        >
+                          -
+                        </button>
+                        <input
+                          id="productQtyInput"
+                          type="number"
+                          min={minOrderQty}
+                          step={customQtyStep}
+                          value={customQtyInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCustomQtyInput(raw);
+                            const parsed = parseInt(raw, 10);
+                            if (Number.isInteger(parsed) && parsed >= minOrderQty) {
+                              setQuantity(parsed);
+                            }
+                          }}
+                          onBlur={() => {
+                            const parsed = parseInt(customQtyInput, 10);
+                            const safe = Number.isInteger(parsed) && parsed >= minOrderQty ? parsed : minOrderQty;
+                            setCustomQtyInput(String(safe));
+                            setQuantity(safe);
+                          }}
+                          className="w-28 min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-center text-slate-900 focus:outline-none focus:border-[#025afc]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = validQty + customQtyStep;
+                            setCustomQtyInput(String(next));
+                            setQuantity(next);
+                          }}
+                          aria-label="Increase quantity"
+                          className="w-10 h-10 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold hover:border-[#025afc] hover:text-[#025afc] transition cursor-pointer flex items-center justify-center"
+                        >
+                          +
+                        </button>
+                        <span className="text-[13px] font-bold text-slate-600">{pUnit}</span>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="text-[12px] font-semibold text-slate-500 block">
+                          {validQty.toLocaleString()} {pUnit} × ₹{unitPrice.toFixed(2)}
+                        </span>
+                        <span className="text-[14px] font-bold text-[#025afc]">
+                          ₹{totalPrice.toFixed(2)}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="text-right">
-                      <span className="text-[12px] font-semibold text-slate-500 block">
-                        {validQty.toLocaleString()} {pUnit} × ₹{unitPrice.toFixed(2)}
-                      </span>
-                      <span className="text-[14px] font-bold text-[#025afc]">
-                        ₹{totalPrice.toFixed(2)}
-                      </span>
-                    </div>
+                    {minOrderQty > 1 && (
+                      <div className="text-[11px] font-bold text-amber-700 flex items-center justify-between">
+                        <span>Minimum order locked at {minOrderQty} {pUnit}</span>
+                        {parseInt(customQtyInput, 10) < minOrderQty && (
+                          <span className="text-rose-600">Must be at least {minOrderQty} {pUnit}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1329,6 +1418,13 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                     <span className="text-slate-600 uppercase text-[11.5px] font-bold tracking-wider">Net Unit Price</span>
                     <span className="font-bold text-slate-900">₹{unitPrice.toFixed(2)}/{unitSingular}</span>
                   </div>
+
+                  {tierCapUpgrade && (
+                    <div className="flex items-center justify-between py-2.5 text-emerald-700 font-bold text-xs">
+                      <span>Next-Tier Price Cap Savings</span>
+                      <span>-₹{(tierCapUpgrade.originalTotal - tierCapUpgrade.targetTotal).toFixed(2)}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Highlighted Final Payable Row */}

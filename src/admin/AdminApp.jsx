@@ -42,10 +42,8 @@ const AdminContent = ({ onSwitchToWebsite }) => {
         return <SocialMediaServicesManager />;
       case 'templates':
         return <TemplatesManager />;
-      // case 'print_matrix':
-      //   return <PrintOptionsMatrixManager />;
-      // case 'category_manager':
-      //   return <CategoryManager />;
+      case 'category_manager':
+        return <CategoryManager />;
       case 'homepage_customizer':
         return <HomepageManager />;
       case 'pricing':

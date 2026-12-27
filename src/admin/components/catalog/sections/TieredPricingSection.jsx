@@ -1,9 +1,78 @@
 import React from 'react';
-import { DollarSign, Plus, Trash2 } from 'lucide-react';
+import { DollarSign, Plus, Trash2, Lock, ShieldCheck } from 'lucide-react';
 
 export const TieredPricingSection = ({ formData, setFormData }) => {
+  const allowCustom = formData.allowCustomQuantity !== false;
+  const capAtNext = formData.capAtNextTier !== false;
+  const qtyStep = formData.customQuantityStep || 1;
+
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
+      {/* Custom Quantity & Smart Pricing Controls */}
+      <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-3xs space-y-4">
+        <div className="border-b border-slate-100 pb-3">
+          <h4 className="font-bold text-slate-900 text-[14px] uppercase tracking-wider text-blue-600 flex items-center gap-2 m-0">
+            <Lock className="w-4 h-4" /> Quantity Rules &amp; Custom Order Protection
+          </h4>
+          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-0">
+            Control whether customers can type odd custom quantities (like 499 pcs) or must pick preset packs only.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <label className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allowCustom}
+              onChange={(e) => setFormData({ ...formData, allowCustomQuantity: e.target.checked })}
+              className="mt-1 w-4 h-4 accent-blue-600"
+            />
+            <div>
+              <span className="block text-[13px] font-bold text-slate-900">Allow Custom Quantity</span>
+              <span className="block text-[11px] text-slate-500 font-medium mt-0.5">
+                Turn OFF for fixed-pack products (e.g. Visiting Cards 100/200/500/1000 only).
+              </span>
+            </div>
+          </label>
+
+          <label className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={capAtNext}
+              onChange={(e) => setFormData({ ...formData, capAtNextTier: e.target.checked })}
+              className="mt-1 w-4 h-4 accent-emerald-600"
+            />
+            <div>
+              <span className="block text-[13px] font-bold text-emerald-950 flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Next-Tier Price Cap
+              </span>
+              <span className="block text-[11px] text-emerald-800/80 font-medium mt-0.5">
+                Stops 499 pcs (₹873) from costing more than 500 pcs (₹500).
+              </span>
+            </div>
+          </label>
+
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              Quantity Step (+/- Increment)
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={qtyStep}
+              disabled={!allowCustom}
+              onChange={(e) => setFormData({ ...formData, customQuantityStep: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+              className="w-full p-2 rounded-lg border border-slate-200 bg-white font-bold text-sm text-slate-900 disabled:opacity-50"
+            />
+            <span className="block text-[10.5px] text-slate-400 font-medium">
+              e.g. 1 (default), 50, or 100
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Volume Quantity Discount Matrix */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-3xs space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -45,7 +114,7 @@ export const TieredPricingSection = ({ formData, setFormData }) => {
                   value={tier.tierMin}
                   onChange={(e) => {
                     const newTiers = [...formData.tieredPricing];
-                    newTiers[idx].tierMin = parseInt(e.target.value) || 1;
+                    newTiers[idx].tierMin = parseInt(e.target.value, 10) || 1;
                     setFormData({ ...formData, tieredPricing: newTiers });
                   }}
                   className="w-full p-2 rounded-lg border border-slate-200 bg-white font-bold text-slate-900 text-[14px] focus:outline-none focus:border-blue-500"

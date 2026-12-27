@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Package, Plus, Check, Tag, X } from 'lucide-react';
-import { saveHomepageCategory } from '../../../../services/firebase';
+
+const createSlug = (str) =>
+  (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const BasicDetailsSection = ({
   formData,
   setFormData,
   products = [],
-  megamenuCategories,
-  navigationMenus = [],
-  updateMegamenuCategories,
+  catalogCategories = [],
+  updateCatalogCategories,
   showInlineCatInput,
   setShowInlineCatInput,
   inlineCatInput,
@@ -21,6 +22,28 @@ export const BasicDetailsSection = ({
   const [relatedSearch, setRelatedSearch] = useState('');
   const [newKeywordInput, setNewKeywordInput] = useState('');
   const selectedRelatedIds = formData.relatedProductIds || [];
+
+  // Resolve active Main Category object & ONLY its own subcategories
+  const activeMainCatObj = useMemo(() => {
+    const selectedSlug = createSlug(formData.category);
+    if (!selectedSlug) return null;
+    return (catalogCategories || []).find(
+      (c) =>
+        createSlug(c.title) === selectedSlug ||
+        createSlug(c.categoryQuery) === selectedSlug ||
+        createSlug(c.id) === selectedSlug
+    ) || null;
+  }, [catalogCategories, formData.category]);
+
+  const dependentSubcategories = useMemo(() => {
+    const subs = activeMainCatObj?.items || [];
+    const names = subs.map((s) => (typeof s === 'string' ? s : s.name)).filter(Boolean);
+    // Preserve existing legacy subcategory if already saved on this product
+    if (formData.subcategory && !names.some((n) => createSlug(n) === createSlug(formData.subcategory))) {
+      return [formData.subcategory, ...names];
+    }
+    return names;
+  }, [activeMainCatObj, formData.subcategory]);
 
   const handleAddKeyword = (kwToAdd) => {
     const raw = typeof kwToAdd === 'string' ? kwToAdd : newKeywordInput;
@@ -133,8 +156,7 @@ export const BasicDetailsSection = ({
               if (raw === '') {
                 setFormData({
                   ...formData,
-                  defaultOrderQuantity: '',
-                  minOrderQty: ''
+                  defaultOrderQuantity: ''
                 });
                 return;
               }
@@ -142,7 +164,7 @@ export const BasicDetailsSection = ({
               setFormData({
                 ...formData,
                 defaultOrderQuantity: parsed,
-                minOrderQty: parsed
+                minOrderQty: formData.id ? (formData.minOrderQty ?? parsed) : parsed
               });
             }}
             placeholder="e.g. 100"
@@ -153,7 +175,42 @@ export const BasicDetailsSection = ({
           </span>
         </div>
 
-        <div className="md:col-span-2">
+        <div>
+          <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+            Minimum Order Qty (Lock) *
+          </label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            required
+            value={
+              formData.minOrderQty !== undefined && formData.minOrderQty !== null && formData.minOrderQty !== ''
+                ? formData.minOrderQty
+                : (formData.defaultOrderQuantity || 1)
+            }
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                setFormData({ ...formData, minOrderQty: '' });
+                return;
+              }
+              const parsed = Math.max(1, parseInt(raw, 10) || 1);
+              setFormData({
+                ...formData,
+                minOrderQty: parsed,
+                defaultOrderQuantity: Math.max(parsed, parseInt(formData.defaultOrderQuantity, 10) || parsed)
+              });
+            }}
+            placeholder="e.g. 10"
+            className="w-full p-3 rounded-xl border border-amber-300 bg-amber-50/30 font-bold text-slate-900 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 text-[14px]"
+          />
+          <span className="text-[11px] text-amber-700 font-medium mt-1 block">
+            Customers cannot reduce quantity below this lock (e.g. 10 pad min).
+          </span>
+        </div>
+
+        <div>
           <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Pricing Unit *</label>
           <input
             type="text"
@@ -191,26 +248,21 @@ export const BasicDetailsSection = ({
                 onClick={async () => {
                   if (inlineCatInput.trim()) {
                     const name = inlineCatInput.trim();
-                    const newCat = {
-                      id: name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-                      title: name,
-                      categoryQuery: name,
-                      badge: null,
-                      items: []
-                    };
-                    const updated = [...(megamenuCategories || []), newCat];
-                    if (updateMegamenuCategories) await updateMegamenuCategories(updated);
-
-                    // Automatically add to Shop By Category (homepage_categories)
-                    await saveHomepageCategory({
-                      id: newCat.id,
-                      title: name,
-                      query: newCat.id,
-                      sub: '',
-                      img: '',
-                      icon: 'FiBox'
-                    });
-
+                    const catId = createSlug(name) || `cat_${Date.now()}`;
+                    const exists = (catalogCategories || []).some(
+                      (c) => createSlug(c.title) === createSlug(name)
+                    );
+                    if (!exists && updateCatalogCategories) {
+                      await updateCatalogCategories([
+                        ...(catalogCategories || []),
+                        {
+                          id: catId,
+                          title: name,
+                          categoryQuery: name,
+                          items: []
+                        }
+                      ]);
+                    }
                     setFormData({ ...formData, category: name, subcategory: '' });
                     setInlineCatInput('');
                     setShowInlineCatInput(false);
@@ -233,14 +285,14 @@ export const BasicDetailsSection = ({
               value={formData.category}
               onChange={(e) => {
                 const newCat = e.target.value;
-                setFormData({ ...formData, category: newCat });
+                setFormData({ ...formData, category: newCat, subcategory: '' });
               }}
               className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-blue-500 bg-white text-[14px]"
             >
               {Array.from(new Set([
-                ...(megamenuCategories && megamenuCategories.length > 0
-                  ? megamenuCategories.map(c => c.categoryQuery || c.title)
-                  : ['Business Cards', 'Apparel', 'Gifts', 'Invitations', 'Corporate Gifting', 'Printing']),
+                ...(catalogCategories && catalogCategories.length > 0
+                  ? catalogCategories.map((c) => c.title)
+                  : []),
                 formData.category
               ].filter(Boolean))).map((catName, idx) => (
                 <option key={idx} value={catName}>{catName}</option>
@@ -249,10 +301,12 @@ export const BasicDetailsSection = ({
           )}
         </div>
 
-        {/* Subcategory / Item Type Dropdown */}
+        {/* Subcategory / Item Type Dropdown (Strictly Filtered by Selected Main Category) */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">Subcategory / Item Type *</label>
+            <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+              Subcategory ({formData.category || 'Select Category First'}) *
+            </label>
             <button
               type="button"
               onClick={() => setShowInlineSubcatInput(!showInlineSubcatInput)}
@@ -268,7 +322,7 @@ export const BasicDetailsSection = ({
                 type="text"
                 value={inlineSubcatInput}
                 onChange={(e) => setInlineSubcatInput(e.target.value)}
-                placeholder="e.g. Spot UV Cards"
+                placeholder={`Add subcategory inside ${formData.category}...`}
                 className="flex-1 p-2.5 rounded-xl border border-blue-400 font-semibold text-[14px] focus:outline-none focus:border-blue-600 bg-blue-50/50"
               />
               <button
@@ -276,23 +330,56 @@ export const BasicDetailsSection = ({
                 onClick={async () => {
                   if (inlineSubcatInput.trim() && formData.category) {
                     const subName = inlineSubcatInput.trim();
-                    let updatedCategory = null;
-                    const updatedCats = (megamenuCategories || []).map(c => {
-                      if ((c.categoryQuery || c.title) === formData.category || c.title === formData.category) {
-                        updatedCategory = {
+                    const catSlug = createSlug(formData.category);
+                    let foundCat = false;
+
+                    const updatedCats = (catalogCategories || []).map((c) => {
+                      if (
+                        createSlug(c.title) === catSlug ||
+                        createSlug(c.categoryQuery) === catSlug ||
+                        createSlug(c.id) === catSlug
+                      ) {
+                        foundCat = true;
+                        const exists = (c.items || []).some((s) => createSlug(s.name) === createSlug(subName));
+                        if (exists) return c;
+                        return {
                           ...c,
-                          items: [...(c.items || []), { name: subName, search: subName, tag: 'Custom Spec' }]
+                          items: [
+                            ...(c.items || []),
+                            {
+                              id: `${c.id}_${createSlug(subName)}`,
+                              name: subName,
+                              search: subName,
+                              tag: 'Print & Custom'
+                            }
+                          ]
                         };
-                        return updatedCategory;
                       }
                       return c;
                     });
 
-                    if (updateMegamenuCategories) {
-                      await updateMegamenuCategories(updatedCats);
-                    } else if (updatedCategory) {
-                      // Save updated category object directly to Firebase
-                      await saveHomepageCategory(updatedCategory);
+                    // If selected category wasn't in catalogCategories yet, create it cleanly with this subcategory
+                    const finalCats = foundCat
+                      ? updatedCats
+                      : [
+                          ...updatedCats,
+                          {
+                            id: catSlug || `cat_${Date.now()}`,
+                            title: formData.category,
+                            categoryQuery: formData.category,
+                            items: [
+                              {
+                                id: `${catSlug}_${createSlug(subName)}`,
+                                name: subName,
+                                search: subName,
+                                tag: 'Print & Custom'
+                              }
+                            ]
+                          }
+                        ];
+
+                    if (updateCatalogCategories) {
+                      await updateCatalogCategories(finalCats);
                     }
 
                     setFormData({ ...formData, subcategory: subName });
@@ -318,9 +405,13 @@ export const BasicDetailsSection = ({
               onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
               className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-blue-500 bg-white text-[14px]"
             >
-              <option value="">-- Select Subcategory (Optional) --</option>
-              {(navigationMenus || []).flatMap(c => c.items || []).map((sub, i) => (
-                <option key={`${sub.name}-${i}`} value={sub.name}>{sub.name}</option>
+              <option value="">
+                {dependentSubcategories.length > 0
+                  ? `-- Select Subcategory (${dependentSubcategories.length} in ${formData.category}) --`
+                  : `-- No Subcategory in ${formData.category} (Use Quick Add) --`}
+              </option>
+              {dependentSubcategories.map((subName, i) => (
+                <option key={`${subName}-${i}`} value={subName}>{subName}</option>
               ))}
             </select>
           )}

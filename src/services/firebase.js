@@ -1157,6 +1157,195 @@ export const DEFAULT_HEADER_NAV_CONFIG = {
   moreLabel: '& More',
 };
 
+// ── Storefront Catalog Categories & Subcategories (14 Master Print Categories) ──
+const CATALOG_CATEGORIES_KEY = 'visualblink_catalog_categories';
+
+const makeSubcatObj = (catId, name, idx) => ({
+  id: `${catId}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || idx}`,
+  name,
+  search: name,
+  tag: 'Print & Custom'
+});
+
+const RAW_14_CATALOG_CATEGORIES = [
+  {
+    id: 'visiting-cards',
+    title: 'Visiting Cards',
+    subcategories: ['Standard', 'Premium', 'Laminated', 'Textured', 'Spot UV', 'Foil', 'Non-Tearable', 'Transparent', 'Round Corner Cards']
+  },
+  {
+    id: 'business-office-stationery',
+    title: 'Business & Office Stationery',
+    subcategories: ['Letterheads', 'Bill Books', 'Receipt Books', 'Cash Memo', 'Delivery Challan', 'Envelopes', 'Notepads', 'Rubber Stamps', 'Files & Folders']
+  },
+  {
+    id: 'marketing-materials',
+    title: 'Marketing Materials',
+    subcategories: ['Flyers', 'Pamphlets', 'Leaflets', 'Brochures', 'Posters', 'Catalogues', 'Menu Cards', 'Tent Cards', 'Door Hangers']
+  },
+  {
+    id: 'banners-signage',
+    title: 'Banners & Signage',
+    subcategories: ['Flex Banners', 'Vinyl Printing', 'Roll-Up Standees', 'Sunboard Printing', 'One-Way Vision', 'Backlit Flex', 'Shop Boards']
+  },
+  {
+    id: 'stickers-labels',
+    title: 'Stickers & Labels',
+    subcategories: ['Paper Stickers', 'Vinyl Stickers', 'Waterproof Stickers', 'Transparent Stickers', 'Product Labels', 'Die-Cut Stickers']
+  },
+  {
+    id: 'books-booklets',
+    title: 'Books & Booklets',
+    subcategories: ['Book Printing', 'Booklets', 'Magazines', 'Prospectus', 'Manuals', 'Reports', 'Spiral Binding', 'Perfect Binding']
+  },
+  {
+    id: 'packaging-branding',
+    title: 'Packaging & Branding',
+    subcategories: ['Paper Bags', 'Packaging Boxes', 'Hang Tags', 'Thank You Cards', 'Butter Paper', 'Packaging Sleeves']
+  },
+  {
+    id: 'id-cards-accessories',
+    title: 'ID Cards & Accessories',
+    subcategories: ['School ID Cards', 'Employee ID Cards', 'Lanyards', 'ID Card Holders', 'Membership Cards']
+  },
+  {
+    id: 'invitation-greeting-cards',
+    title: 'Invitation & Greeting Cards',
+    subcategories: ['Wedding Cards', 'Birthday Invitations', 'Festival Cards', 'Greeting Cards', 'Invitation Envelopes']
+  },
+  {
+    id: 'calendars-diaries',
+    title: 'Calendars & Diaries',
+    subcategories: ['Wall Calendars', 'Table Calendars', 'Pocket Calendars', 'Diaries', 'Notebooks']
+  },
+  {
+    id: 'customized-gifts',
+    title: 'Customized Gifts',
+    subcategories: ['Mugs', 'T-Shirts', 'Photo Frames', 'Keychains', 'Cushions', 'Water Bottles', 'Corporate Gifts']
+  },
+  {
+    id: 'photo-art-printing',
+    title: 'Photo & Art Printing',
+    subcategories: ['Photo Prints', 'Canvas Prints', 'Photo Posters', 'Wall Art', 'Photo Enlargements']
+  },
+  {
+    id: 'design-services',
+    title: 'Design Services',
+    subcategories: ['Logo Design', 'Visiting Card Design', 'Banner Design', 'Brochure Design', 'Social Media Design']
+  },
+  {
+    id: 'bulk-wholesale-printing',
+    title: 'Bulk & Wholesale Printing',
+    subcategories: ['Bulk Orders', 'Reseller Printing', 'Custom Printing', 'Request a Quotation']
+  }
+];
+
+export const DEFAULT_CATALOG_CATEGORIES = RAW_14_CATALOG_CATEGORIES.map((cat) => ({
+  id: cat.id,
+  title: cat.title,
+  categoryQuery: cat.title,
+  items: cat.subcategories.map((name, idx) => makeSubcatObj(cat.id, name, idx))
+}));
+
+const normalizeCatalogCategories = (cats) => {
+  if (!Array.isArray(cats) || cats.length === 0) return DEFAULT_CATALOG_CATEGORIES;
+  return cats.map((cat, idx) => {
+    const title = (cat?.title || cat?.name || `Category ${idx + 1}`).trim();
+    const id = cat?.id || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat_${idx}`;
+    const rawItems = Array.isArray(cat?.items)
+      ? cat.items
+      : (Array.isArray(cat?.subcategories) ? cat.subcategories : []);
+    const items = rawItems.map((sub, sIdx) => {
+      const subName = typeof sub === 'string' ? sub : (sub?.name || sub?.title || '');
+      const subId = (typeof sub === 'object' && sub?.id)
+        ? sub.id
+        : `${id}_${subName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || sIdx}`;
+      return {
+        id: subId,
+        name: subName,
+        search: (typeof sub === 'object' && sub?.search) || subName,
+        tag: (typeof sub === 'object' && sub?.tag) || 'Print & Custom'
+      };
+    }).filter((s) => s.name);
+
+    return {
+      ...cat,
+      id,
+      title,
+      categoryQuery: cat?.categoryQuery || title,
+      items
+    };
+  });
+};
+
+export const subscribeToCatalogCategories = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(CATALOG_CATEGORIES_KEY);
+      return stored ? normalizeCatalogCategories(JSON.parse(stored)) : DEFAULT_CATALOG_CATEGORIES;
+    } catch {
+      return DEFAULT_CATALOG_CATEGORIES;
+    }
+  };
+
+  onUpdate(getLocal());
+
+  const handleLocalEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('catalog_categories_updated', handleLocalEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'catalog_categories');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists() && Array.isArray(docSnap.data()?.categories)) {
+        const list = normalizeCatalogCategories(docSnap.data().categories);
+        try {
+          localStorage.setItem(CATALOG_CATEGORIES_KEY, JSON.stringify(list));
+        } catch { }
+        onUpdate(list);
+      } else {
+        onUpdate(getLocal());
+      }
+    }, (err) => {
+      console.warn('Catalog categories listener note:', err.message);
+      onUpdate(getLocal());
+    });
+  } catch {
+    onUpdate(getLocal());
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('catalog_categories_updated', handleLocalEvt);
+    }
+  };
+};
+
+export const saveCatalogCategoriesToFirestore = async (categoriesData) => {
+  const normalized = normalizeCatalogCategories(categoriesData);
+  try {
+    localStorage.setItem(CATALOG_CATEGORIES_KEY, JSON.stringify(normalized));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('catalog_categories_updated'));
+    }
+  } catch { }
+
+  try {
+    const docRef = doc(db, 'site_settings', 'catalog_categories');
+    await setDoc(docRef, {
+      categories: normalized,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Saving catalog categories Firestore note:', err.message);
+    return false;
+  }
+};
+
 const normalizeCategoriesData = (cats) => {
   if (!Array.isArray(cats)) return DEFAULT_MEGAMENU_CATEGORIES;
   return cats.map((cat, cIdx) => {

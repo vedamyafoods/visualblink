@@ -21,6 +21,8 @@ import {
   saveCatalogOptionsToFirestore,
   subscribeToMegamenuCategories,
   saveMegamenuCategoriesToFirestore,
+  subscribeToCatalogCategories,
+  saveCatalogCategoriesToFirestore,
   subscribeToSocialMediaServices,
   saveSocialMediaServiceToFirestore,
   deleteSocialMediaServiceFromFirestore,
@@ -29,7 +31,8 @@ import {
   deleteTemplateFromFirestore,
   DEFAULT_HOMEPAGE_SETTINGS,
   DEFAULT_CATALOG_OPTIONS,
-  DEFAULT_MEGAMENU_CATEGORIES
+  DEFAULT_MEGAMENU_CATEGORIES,
+  DEFAULT_CATALOG_CATEGORIES
 } from '../../services/firebase';
 
 const AdminContext = createContext();
@@ -85,30 +88,23 @@ export const AdminProvider = ({ children }) => {
   const [homepageSettings, setHomepageSettings] = useState(DEFAULT_HOMEPAGE_SETTINGS);
   const [catalogOptions, setCatalogOptions] = useState(DEFAULT_CATALOG_OPTIONS);
   const [megamenuCategories, setMegamenuCategories] = useState(DEFAULT_MEGAMENU_CATEGORIES);
+  const [catalogCategories, setCatalogCategories] = useState(DEFAULT_CATALOG_CATEGORIES);
 
   // Dynamic Categories Management
-  const [categories, setCategories] = useState([
-    'Business Stationery',
-    'Large Format Display',
-    'Custom Packaging',
-    'Apparel & Merch',
-    'Marketing Collateral',
-    'Stickers & Labels',
-    'Promotional Merchandise'
-  ]);
+  const [categories, setCategories] = useState(
+    DEFAULT_CATALOG_CATEGORIES.map((c) => c.title)
+  );
 
-  // Sync category list with any custom categories attached to fetched products
+  // Sync category list with catalogCategories and any custom categories attached to fetched products
   useEffect(() => {
-    if (products && products.length > 0) {
-      setCategories(prev => {
-        const set = new Set([...prev]);
-        products.forEach(p => {
-          if (p.category) set.add(p.category);
-        });
-        return Array.from(set);
+    setCategories(() => {
+      const set = new Set((catalogCategories || []).map((c) => c.title).filter(Boolean));
+      (products || []).forEach(p => {
+        if (p.category) set.add(p.category);
       });
-    }
-  }, [products]);
+      return Array.from(set);
+    });
+  }, [products, catalogCategories]);
 
   const addCategory = (categoryName) => {
     if (!categoryName || !categoryName.trim()) return;
@@ -205,6 +201,12 @@ export const AdminProvider = ({ children }) => {
       }
     });
 
+    const unsubscribeCatalogCats = subscribeToCatalogCategories((data) => {
+      if (data && data.length > 0) {
+        setCatalogCategories(data);
+      }
+    });
+
     const unsubscribeSocialServices = subscribeToSocialMediaServices((servicesList) => {
       setSocialMediaServices(servicesList || []);
     });
@@ -220,6 +222,7 @@ export const AdminProvider = ({ children }) => {
       unsubscribeHomepage();
       unsubscribeCatalogOptions();
       unsubscribeMegamenu();
+      unsubscribeCatalogCats();
       unsubscribeSocialServices();
       unsubscribeTemplates();
     };
@@ -241,6 +244,12 @@ export const AdminProvider = ({ children }) => {
   const updateMegamenuCategories = async (newCategories) => {
     setMegamenuCategories(newCategories);
     await saveMegamenuCategoriesToFirestore(newCategories);
+  };
+
+  // Update Storefront Catalog Categories & Subcategories (Syncs to Firestore)
+  const updateCatalogCategories = async (newCatalogCats) => {
+    setCatalogCategories(newCatalogCats);
+    await saveCatalogCategoriesToFirestore(newCatalogCats);
   };
 
   // Add Custom Catalog Option to a category (e.g. paperStock, finishes, etc.)
@@ -404,6 +413,8 @@ export const AdminProvider = ({ children }) => {
       addCustomCatalogOption,
       megamenuCategories,
       updateMegamenuCategories,
+      catalogCategories,
+      updateCatalogCategories,
       designRequests,
       assignDesignerToTicket,
       uploadTicketProof,

@@ -275,6 +275,8 @@ export const ProductCatalogManager = () => {
     updateCatalogOptions,
     megamenuCategories,
     updateMegamenuCategories,
+    catalogCategories,
+    updateCatalogCategories,
     setActiveTab
   } = useAdmin();
 
@@ -349,6 +351,9 @@ export const ProductCatalogManager = () => {
     basePrice: 5.0,
     defaultOrderQuantity: 100,
     minOrderQty: 100,
+    allowCustomQuantity: true,
+    customQuantityStep: 1,
+    capAtNextTier: true,
     summary: '',
     description: '',
     orientation: 'horizontal',
@@ -400,6 +405,9 @@ export const ProductCatalogManager = () => {
       basePrice: 5.0,
       defaultOrderQuantity: 100,
       minOrderQty: 100,
+      allowCustomQuantity: true,
+      customQuantityStep: 1,
+      capAtNextTier: true,
       summary: '',
       description: '',
       orientation: 'horizontal',
@@ -482,6 +490,9 @@ export const ProductCatalogManager = () => {
       designGuidelines: initialGuidelines,
       defaultOrderQuantity: prod.defaultOrderQuantity ?? prod.minOrderQty ?? (prod.tieredPricing?.[0]?.tierMin || 100),
       minOrderQty: prod.minOrderQty ?? prod.defaultOrderQuantity ?? (prod.tieredPricing?.[0]?.tierMin || 100),
+      allowCustomQuantity: prod.allowCustomQuantity !== false,
+      customQuantityStep: prod.customQuantityStep || 1,
+      capAtNextTier: prod.capAtNextTier !== false,
       orientation: prod.orientation || 'horizontal',
       paperSizes: prod.paperSizes || [],
       enableOrientation: prod.enableOrientation ?? true,
@@ -762,13 +773,18 @@ export const ProductCatalogManager = () => {
 
     // Safe fallback for basePrice and defaultOrderQuantity without breaking pricing engine
     const derivedBasePrice = Math.max(0, Number(rawBasePrice));
-    const derivedMOQ = parsedQty;
+    const parsedMinQty = parseInt(formData.minOrderQty, 10);
+    const derivedMinQty = (!isNaN(parsedMinQty) && parsedMinQty >= 1) ? parsedMinQty : 1;
+    const derivedMOQ = Math.max(parsedQty, derivedMinQty);
 
     const payload = {
       ...formData,
       basePrice: derivedBasePrice,
       defaultOrderQuantity: derivedMOQ,
-      minOrderQty: derivedMOQ,
+      minOrderQty: derivedMinQty,
+      allowCustomQuantity: formData.allowCustomQuantity !== false,
+      customQuantityStep: Math.max(1, parseInt(formData.customQuantityStep, 10) || 1),
+      capAtNextTier: formData.capAtNextTier !== false,
       navigationMenuId: formData.navigationMenuId || '',
       navigationMenuTitle: formData.navigationMenuTitle || matchedNavMenu?.title || '',
       navigationSubmenuId: formData.navigationSubmenuId || '',
@@ -1149,9 +1165,8 @@ export const ProductCatalogManager = () => {
                     formData={formData}
                     setFormData={setFormData}
                     products={products}
-                    megamenuCategories={homepageCats}
-                    navigationMenus={liveNavigationMenus}
-                    updateMegamenuCategories={null} // Handled by inner saveHomepageCategory call directly
+                    catalogCategories={catalogCategories}
+                    updateCatalogCategories={updateCatalogCategories}
                     showInlineCatInput={showInlineCatInput}
                     setShowInlineCatInput={setShowInlineCatInput}
                     inlineCatInput={inlineCatInput}

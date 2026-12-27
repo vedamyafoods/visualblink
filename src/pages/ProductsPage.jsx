@@ -26,7 +26,7 @@ import {
   FiLayers
 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices } from '../services/firebase'
+import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices, subscribeToCatalogCategories } from '../services/firebase'
 import { ProductDetailPage } from './ProductDetailPage'
 
 const createSlug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -79,6 +79,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
   const [liveProducts, setLiveProducts] = useState([])
   const [liveSocialServices, setLiveSocialServices] = useState([])
   const [liveMegamenuCats, setLiveMegamenuCats] = useState([])
+  const [liveCatalogCats, setLiveCatalogCats] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
 
   // Subscribe to live Firestore products & social media services
@@ -86,6 +87,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     let prodsUnsub;
     let socialUnsub;
     let menuUnsub;
+    let catUnsub;
 
     prodsUnsub = subscribeToProducts((prods) => {
       setLiveProducts(prods || []);
@@ -100,10 +102,15 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       setLiveMegamenuCats(data || []);
     });
 
+    catUnsub = subscribeToCatalogCategories((data) => {
+      setLiveCatalogCats(data || []);
+    });
+
     return () => {
       if (prodsUnsub) prodsUnsub();
       if (socialUnsub) socialUnsub();
       if (menuUnsub) menuUnsub();
+      if (catUnsub) catUnsub();
     };
   }, []);
 
@@ -230,18 +237,24 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     );
   }, [liveMegamenuCats, activeCategory, activeMenu]);
 
-  // Dynamic Categories list from Homepage Studio live navigation menus
+  // Dynamic Categories list from Catalog Categories, Megamenu & Live Products
   const categories = useMemo(() => {
     const list = ['All'];
-    if (liveMegamenuCats && liveMegamenuCats.length > 0) {
-      liveMegamenuCats.forEach(c => {
-        if (c.title && !list.includes(c.title)) list.push(c.title);
-      });
-    } else {
-      list.push('Business Cards', 'Apparel', 'Gifts', 'Invitations', 'Corporate Gifting', 'Printing');
-    }
+    const seenSlugs = new Set(['all']);
+    const pushCat = (name) => {
+      if (!name) return;
+      const slug = createSlug(name);
+      if (slug && !seenSlugs.has(slug)) {
+        seenSlugs.add(slug);
+        list.push(name);
+      }
+    };
+
+    (liveCatalogCats || []).forEach((c) => pushCat(c.title));
+    (liveMegamenuCats || []).forEach((c) => pushCat(c.title));
+    (allCatalogItems || []).forEach((p) => pushCat(p.category));
     return list;
-  }, [liveMegamenuCats]);
+  }, [liveCatalogCats, liveMegamenuCats, allCatalogItems]);
 
   // Sidebar Category Selection Handler
   const setActiveCategory = (cat) => {
@@ -318,12 +331,47 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     }
   };
 
-  // Subcategories mapping by active menu
+  // Resolve matching Catalog Category object
+  const activeCatalogCat = useMemo(() => {
+    if (activeCategory === 'All') return null;
+    const slug = createSlug(activeCategory);
+    return (liveCatalogCats || []).find(
+      (c) => createSlug(c.title) === slug || createSlug(c.id) === slug || createSlug(c.categoryQuery) === slug
+    ) || null;
+  }, [liveCatalogCats, activeCategory]);
+
+  // Dependent Subcategories: ONLY show subcategories for the currently selected Category/Menu!
   const getSubcategoriesForActive = () => {
-    if (!activeNavMenu) {
-      return (liveMegamenuCats || []).flatMap(c => (c.items || []).map(i => i.name));
+    if (activeCategory === 'All' && !activeNavMenu) {
+      return [];
     }
-    return (activeNavMenu.items || []).map(sub => sub.name);
+    const subSet = new Set();
+    const pushSub = (name) => {
+      if (name && typeof name === 'string' && !subSet.has(name)) {
+        subSet.add(name);
+      }
+    };
+
+    if (activeCatalogCat?.items) {
+      activeCatalogCat.items.forEach((sub) => pushSub(sub.name));
+    }
+    if (activeNavMenu?.items) {
+      activeNavMenu.items.forEach((sub) => pushSub(sub.name));
+    }
+    // Also include any subcategory saved directly on products in this active category
+    (allCatalogItems || []).forEach((p) => {
+      const catSlug = createSlug(p.category);
+      const navSlug = createSlug(p.navigationMenuTitle || p.navigationMenuId);
+      const targetSlug = createSlug(activeCategory);
+      if (
+        (targetSlug && targetSlug !== 'all' && (catSlug === targetSlug || navSlug === targetSlug)) ||
+        (activeNavMenu && (p.navigationMenuId === activeNavMenu.id || navSlug === createSlug(activeNavMenu.title)))
+      ) {
+        if (p.subcategory) pushSub(p.subcategory);
+      }
+    });
+
+    return Array.from(subSet);
   };
 
   const availableSubcategories = getSubcategoriesForActive();
@@ -347,9 +395,15 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       const pMenuTitle = p.navigationMenuTitle || p.headerMenuTitle;
 
       if (pMenuId || pMenuTitle) {
-        // Product has explicit navigation assignment!
-        if (p.showInNavigation === false) {
+        // Product has navigation assignment — also honor explicit catalog Main Category clicks!
+        const matchesExplicitCat = activeCategory !== 'All' && (
+          createSlug(p.category) === createSlug(activeCategory) ||
+          createSlug(pCanonical) === createSlug(activeCategory)
+        );
+        if (p.showInNavigation === false && !matchesExplicitCat) {
           matchesCategory = false;
+        } else if (matchesExplicitCat) {
+          matchesCategory = true;
         } else if (p.isSocialService) {
           const activeTargetLower = `${activeNavMenu?.title || ''} ${activeCategory || ''} ${activeMenu || ''}`.toLowerCase();
           const isSocialOrDigitalNav = activeTargetLower.includes('social') || activeTargetLower.includes('digital');
@@ -407,8 +461,9 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       const pSubTitle = p.navigationSubmenuTitle || p.headerSubmenuTitle;
 
       if (pSubId || pSubTitle) {
-        // Product has explicit navigation submenu assignment!
+        // Product has navigation submenu assignment — also honor explicit catalog Subcategory selection!
         matchesSubcategory = (
+          createSlug(p.subcategory) === activeSubSlug ||
           pSubId === targetSubId ||
           createSlug(pSubId) === createSlug(targetSubId) ||
           createSlug(pSubId) === activeSubSlug ||
@@ -677,19 +732,21 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                 {categories.map((cat) => {
                   const isSelected = activeCategory === cat;
 
-                  // Calculate exact matching count
+                  // Calculate exact matching count across catalog category & navigation menu
+                  const catSlug = createSlug(cat);
                   const catCount = cat === 'All'
                     ? pool.length
                     : pool.filter(p => {
+                      const matchesDirectCat = createSlug(p.category) === catSlug || createSlug(getCanonicalCategory(p.category)) === catSlug;
+                      if (matchesDirectCat) return true;
                       const pMenuId = p.navigationMenuId || p.headerMenuId;
                       const pMenuTitle = p.navigationMenuTitle || p.headerMenuTitle;
                       if (pMenuId || pMenuTitle) {
                         return p.showInNavigation !== false && (
-                          createSlug(pMenuTitle || pMenuId) === createSlug(cat) ||
-                          (activeNavMenu && (pMenuId === activeNavMenu.id || createSlug(pMenuId) === createSlug(activeNavMenu.id)))
+                          createSlug(pMenuTitle || pMenuId) === catSlug
                         );
                       }
-                      return getCanonicalCategory(p.category) === cat || createSlug(p.category) === createSlug(cat);
+                      return false;
                     }).length;
 
                   return (

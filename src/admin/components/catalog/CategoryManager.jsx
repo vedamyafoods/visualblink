@@ -3,24 +3,20 @@ import {
   Grid,
   Plus,
   Trash2,
-  Edit3,
   CheckCircle2,
-  Tag,
-  Sparkles,
   Search,
   FolderPlus,
   Layers,
-  Box,
-  CreditCard,
-  Mail,
-  Printer,
-  Briefcase,
-  Package
+  Sparkles
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import { DEFAULT_CATALOG_CATEGORIES } from '../../../services/firebase';
+
+const createSlug = (str) =>
+  (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const CategoryManager = () => {
-  const { megamenuCategories, updateMegamenuCategories } = useAdmin();
+  const { catalogCategories = [], updateCatalogCategories } = useAdmin();
   const [searchTerm, setSearchTerm] = useState('');
   const [showSuccessToast, setShowSuccessToast] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
@@ -28,14 +24,16 @@ export const CategoryManager = () => {
   // Add Main Category Modal State
   const [showAddCatModal, setShowAddCatModal] = useState(false);
   const [newCatTitle, setNewCatTitle] = useState('');
-  const [newCatBadge, setNewCatBadge] = useState('');
-  const [newCatIcon, setNewCatIcon] = useState('FiBox');
-  const [newCatQuery, setNewCatQuery] = useState('');
 
-  // Add Subcategory State per Category
-  const [activeSubcatInput, setActiveSubcatInput] = useState(null); // catId
+  // Dedicated Add Subcategory Modal State (Choose Parent Category!)
+  const [showAddSubcatModal, setShowAddSubcatModal] = useState(false);
+  const [targetParentCatId, setTargetParentCatId] = useState('');
+  const [modalSubcatName, setModalSubcatName] = useState('');
+  const [modalSubcatTag, setModalSubcatTag] = useState('');
+
+  // Inline Quick Add Subcategory per Card
+  const [activeSubcatInput, setActiveSubcatInput] = useState(null);
   const [newSubcatName, setNewSubcatName] = useState('');
-  const [newSubcatSearch, setNewSubcatSearch] = useState('');
   const [newSubcatTag, setNewSubcatTag] = useState('');
 
   const triggerToast = (msg) => {
@@ -44,184 +42,232 @@ export const CategoryManager = () => {
     setTimeout(() => setShowSuccessToast(false), 3000);
   };
 
-  const availableIcons = [
-    { name: 'FiCreditCard', label: 'Credit Card', icon: CreditCard },
-    { name: 'FiMail', label: 'Mail & Invites', icon: Mail },
-    { name: 'FiPrinter', label: 'Printer', icon: Printer },
-    { name: 'FiPackage', label: 'Package & Box', icon: Package },
-    { name: 'FiBriefcase', label: 'Briefcase', icon: Briefcase },
-    { name: 'FiBox', label: 'Box', icon: Box },
-    { name: 'FiTag', label: 'Tag', icon: Tag },
-    { name: 'FiLayers', label: 'Layers', icon: Layers }
-  ];
+  const categories = catalogCategories && catalogCategories.length > 0
+    ? catalogCategories
+    : DEFAULT_CATALOG_CATEGORIES;
 
-  const categories = megamenuCategories || [];
+  // Merge standard 14 print categories without wiping existing custom ones
+  const handleLoad14Preset = async () => {
+    const existingBySlug = new Map();
+    categories.forEach((c) => existingBySlug.set(createSlug(c.title), c));
+
+    const merged = [...categories];
+    DEFAULT_CATALOG_CATEGORIES.forEach((presetCat) => {
+      const slug = createSlug(presetCat.title);
+      const found = existingBySlug.get(slug);
+      if (!found) {
+        merged.push(presetCat);
+      } else {
+        const existingSubs = new Set((found.items || []).map((s) => createSlug(s.name)));
+        const missingSubs = (presetCat.items || []).filter((s) => !existingSubs.has(createSlug(s.name)));
+        if (missingSubs.length > 0) {
+          const idx = merged.findIndex((x) => x.id === found.id);
+          if (idx >= 0) {
+            merged[idx] = {
+              ...merged[idx],
+              items: [...(merged[idx].items || []), ...missingSubs]
+            };
+          }
+        }
+      }
+    });
+
+    await updateCatalogCategories(merged);
+    triggerToast('Merged standard 14 print categories & subcategories cleanly.');
+  };
 
   // Add New Main Category
   const handleAddMainCategory = async () => {
     if (!newCatTitle.trim()) return;
-    const catId = newCatTitle.trim().toLowerCase().replace(/[^a-z0-9]/g, '-');
-    const queryKey = newCatQuery.trim() || newCatTitle.trim();
+    const title = newCatTitle.trim();
+    const catId = createSlug(title) || `cat_${Date.now()}`;
 
-    const newCategoryObj = {
-      id: catId,
-      title: newCatTitle.trim(),
-      badge: newCatBadge.trim() ? newCatBadge.trim().toUpperCase() : null,
-      categoryQuery: queryKey,
-      iconName: newCatIcon,
-      items: []
-    };
+    if (categories.some((c) => createSlug(c.title) === createSlug(title))) {
+      alert(`Category "${title}" already exists.`);
+      return;
+    }
 
-    const updated = [...categories, newCategoryObj];
-    await updateMegamenuCategories(updated);
+    const updated = [
+      ...categories,
+      {
+        id: catId,
+        title,
+        categoryQuery: title,
+        items: []
+      }
+    ];
+    await updateCatalogCategories(updated);
     setNewCatTitle('');
-    setNewCatBadge('');
-    setNewCatQuery('');
     setShowAddCatModal(false);
-    triggerToast(`Added new category "${newCategoryObj.title}" & synced with Firebase!`);
+    triggerToast(`Added Main Category "${title}". Now you can add subcategories inside it!`);
   };
 
-  // Add Subcategory to specific Main Category
-  const handleAddSubcategory = async (catId) => {
-    if (!newSubcatName.trim()) return;
-    const subName = newSubcatName.trim();
-    const searchVal = newSubcatSearch.trim() || subName;
-    const tagVal = newSubcatTag.trim() || 'Custom Spec';
+  // Save Subcategory inside chosen Parent Category (Modal or Inline)
+  const addSubcategoryToParent = async (parentIdOrTitle, subNameRaw, tagRaw) => {
+    const subName = (subNameRaw || '').trim();
+    if (!subName || !parentIdOrTitle) return false;
 
-    const updatedCategories = categories.map(cat => {
-      if (cat.id === catId || cat.title === catId) {
+    let added = false;
+    const updatedCategories = categories.map((cat) => {
+      if (cat.id === parentIdOrTitle || cat.title === parentIdOrTitle) {
         const currentItems = cat.items || [];
+        if (currentItems.some((s) => createSlug(s.name) === createSlug(subName))) {
+          return cat;
+        }
+        added = true;
         return {
           ...cat,
-          items: [...currentItems, { name: subName, search: searchVal, tag: tagVal }]
+          items: [
+            ...currentItems,
+            {
+              id: `${cat.id}_${createSlug(subName)}`,
+              name: subName,
+              search: subName,
+              tag: (tagRaw || '').trim() || 'Print & Custom'
+            }
+          ]
         };
       }
       return cat;
     });
 
-    await updateMegamenuCategories(updatedCategories);
-    setNewSubcatName('');
-    setNewSubcatSearch('');
-    setNewSubcatTag('');
-    setActiveSubcatInput(null);
-    triggerToast(`Added subcategory "${subName}" to Megamenu.`);
+    if (!added) {
+      alert(`Subcategory "${subName}" already exists in that category.`);
+      return false;
+    }
+
+    await updateCatalogCategories(updatedCategories);
+    triggerToast(`Added subcategory "${subName}" cleanly.`);
+    return true;
   };
 
-  // Delete Main Category
   const handleDeleteMainCategory = async (catId, catTitle) => {
-    if (window.confirm(`Are you sure you want to delete Category "${catTitle}"? This will remove it from the Megamenu!`)) {
-      const updated = categories.filter(c => c.id !== catId && c.title !== catId);
-      await updateMegamenuCategories(updated);
+    if (window.confirm(`Delete Main Category "${catTitle}" and its subcategory list?`)) {
+      const updated = categories.filter((c) => c.id !== catId && c.title !== catTitle);
+      await updateCatalogCategories(updated);
       triggerToast(`Deleted category "${catTitle}".`);
     }
   };
 
-  // Delete Subcategory
   const handleDeleteSubcategory = async (catId, subIdx, subName) => {
-    const updated = categories.map(cat => {
-      if (cat.id === catId || cat.title === catId) {
-        const filteredItems = (cat.items || []).filter((_, idx) => idx !== subIdx);
-        return { ...cat, items: filteredItems };
+    const updated = categories.map((cat) => {
+      if (cat.id === catId) {
+        return { ...cat, items: (cat.items || []).filter((_, idx) => idx !== subIdx) };
       }
       return cat;
     });
-    await updateMegamenuCategories(updated);
-    triggerToast(`Deleted subcategory "${subName}".`);
+    await updateCatalogCategories(updated);
+    triggerToast(`Removed subcategory "${subName}".`);
   };
 
-  // Filter Categories by search
-  const filteredCategories = categories.filter(cat => {
-    const matchesTitle = (cat.title || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSubs = (cat.items || []).some(sub => (sub.name || '').toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredCategories = categories.filter((cat) => {
+    const q = searchTerm.toLowerCase().trim();
+    if (!q) return true;
+    const matchesTitle = (cat.title || '').toLowerCase().includes(q);
+    const matchesSubs = (cat.items || []).some((sub) => (sub.name || '').toLowerCase().includes(q));
     return matchesTitle || matchesSubs;
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-
-      {/* Toast Notification */}
+    <div className="space-y-6 animate-in fade-in duration-200 pb-12">
       {showSuccessToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#07152F] text-white px-5 py-3 rounded-2xl shadow-2xl border border-blue-500/40 flex items-center gap-3 animate-in slide-in-from-bottom duration-200 text-[14px] font-bold">
+        <div className="fixed bottom-6 right-6 z-50 bg-[#07152F] text-white px-5 py-3 rounded-2xl shadow-2xl border border-blue-500/40 flex items-center gap-3 text-[13.5px] font-bold">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
 
-      {/* Top Banner Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#07152F] via-[#0b1d3f] to-slate-900 p-6 sm:p-7 rounded-3xl text-white shadow-xl relative overflow-hidden border border-slate-800">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#025afc]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-3 py-0.5 rounded-full bg-[#025afc]/20 text-[#025afc] text-[10px] font-bold border border-[#025afc]/30 uppercase tracking-widest">
-              Live Megamenu & Catalog Taxonomy
-            </span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#07152F] via-[#0b1d3f] to-slate-900 p-6 rounded-3xl text-white shadow-xl border border-slate-800">
+        <div>
+          <span className="px-3 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold border border-blue-400/30 uppercase tracking-widest inline-block mb-1.5">
+            Catalog Taxonomy (Separate from Header Menus)
+          </span>
+          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5 m-0">
             <Grid className="w-6 h-6 text-[#025afc]" />
-            Category & Subcategory Master Control
+            Main Categories &amp; Dependent Subcategories
           </h2>
-          <p className="text-[14px] text-slate-300 max-w-2xl mt-1.5 font-medium leading-relaxed">
-            Manage header megamenu categories, subcategories, search keywords, and storefront filters. Changes immediately sync with Firebase Firestore and reflect live in the header dropdown.
+          <p className="text-[13.5px] text-slate-300 max-w-2xl mt-1 mb-0">
+            Har Subcategory apni Main Category ke andar save hoti hai. Product add karte waqt ya website par Category choose karne par sirf usi ke subcategories open honge.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 relative z-10 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={() => setShowAddCatModal(true)}
-            className="px-5 py-2.5 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-[14px] flex items-center gap-2 shadow-lg shadow-[#025afc]/30 transition cursor-pointer border-none"
+            type="button"
+            onClick={handleLoad14Preset}
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 border border-white/20 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add New Main Category
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Load Standard 14 Categories
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTargetParentCatId(categories[0]?.id || '');
+              setModalSubcatName('');
+              setModalSubcatTag('');
+              setShowAddSubcatModal(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 border-none cursor-pointer shadow-md"
+          >
+            <Layers className="w-3.5 h-3.5" /> + Add Subcategory
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAddCatModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-xs flex items-center gap-1.5 border-none cursor-pointer shadow-lg"
+          >
+            <Plus className="w-4 h-4" /> + Add Main Category
           </button>
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
+      {/* Search & Summary */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search categories or subcategories..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[14px] font-semibold focus:outline-none focus:border-[#025afc] text-slate-800"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[13.5px] font-semibold focus:outline-none focus:border-[#025afc] text-slate-800"
           />
         </div>
 
-        <div className="text-[14px] text-slate-500 font-bold hidden sm:block">
-          Total Categories: <strong className="text-[#0B1633] font-bold">{categories.length}</strong> | Total Subcategories: <strong className="text-[#025afc] font-bold">{categories.reduce((acc, c) => acc + (c.items?.length || 0), 0)}</strong>
+        <div className="text-[13.5px] text-slate-500 font-bold">
+          Main Categories: <strong className="text-slate-900">{categories.length}</strong> | Subcategories:{' '}
+          <strong className="text-[#025afc]">{categories.reduce((acc, c) => acc + (c.items?.length || 0), 0)}</strong>
         </div>
       </div>
 
-      {/* Category Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Category Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredCategories.map((category) => {
           const subitems = category.items || [];
           return (
-            <div key={category.id || category.title} className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
-
-              {/* Category Card Header */}
+            <div
+              key={category.id || category.title}
+              className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+            >
               <div className="p-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-[#025afc] font-bold shrink-0 shadow-2xs">
+                  <div className="w-8 h-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-[#025afc] shrink-0">
                     <Grid className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm text-slate-900 truncate">{category.title}</h3>
-                      {category.badge && (
-                        <span className="px-1.5 py-0.2 text-[9px] font-bold text-white bg-[#025afc] rounded-full uppercase tracking-wider shrink-0">
-                          {category.badge}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-semibold block">Query: "{category.categoryQuery || category.title}"</span>
+                    <h3 className="font-bold text-sm text-slate-900 truncate m-0">{category.title}</h3>
+                    <span className="text-[11px] text-slate-400 font-semibold block">
+                      {subitems.length} subcategories
+                    </span>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => handleDeleteMainCategory(category.id || category.title, category.title)}
+                  onClick={() => handleDeleteMainCategory(category.id, category.title)}
                   className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition border-none bg-transparent cursor-pointer"
                   title="Delete Category"
                 >
@@ -229,81 +275,81 @@ export const CategoryManager = () => {
                 </button>
               </div>
 
-              {/* Subcategories List */}
               <div className="p-4 space-y-2 flex-1">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[14px] font-bold text-slate-500 uppercase tracking-wider">Subcategories ({subitems.length})</span>
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    Subcategories
+                  </span>
                   <button
                     type="button"
                     onClick={() => setActiveSubcatInput(activeSubcatInput === category.id ? null : category.id)}
-                    className="text-[14px] font-bold text-[#025afc] hover:text-[#d44512] flex items-center gap-1 cursor-pointer border-none bg-transparent"
+                    className="text-[12px] font-bold text-[#025afc] hover:underline flex items-center gap-1 cursor-pointer border-none bg-transparent"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Quick Add Subcategory
+                    <Plus className="w-3.5 h-3.5" /> Quick Add
                   </button>
                 </div>
 
-                {/* Inline Add Subcategory Drawer */}
                 {activeSubcatInput === category.id && (
-                  <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2 mb-3 animate-in fade-in duration-150">
+                  <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2 mb-2">
                     <input
                       type="text"
                       value={newSubcatName}
                       onChange={(e) => setNewSubcatName(e.target.value)}
-                      placeholder="Subcategory Name (e.g. Spot UV Cards)"
-                      className="w-full p-2 rounded-lg border border-blue-300 bg-white text-[14px] font-bold focus:outline-none"
+                      placeholder="Subcategory Name (e.g. Spot UV)"
+                      className="w-full p-2 rounded-lg border border-blue-300 bg-white text-xs font-bold focus:outline-none"
                     />
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newSubcatSearch}
-                        onChange={(e) => setNewSubcatSearch(e.target.value)}
-                        placeholder="Search keyword (optional)"
-                        className="flex-1 p-2 rounded-lg border border-blue-200 bg-white text-[14px] font-medium focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={newSubcatTag}
-                        onChange={(e) => setNewSubcatTag(e.target.value)}
-                        placeholder="Short Tag (e.g. 3D Accent)"
-                        className="flex-1 p-2 rounded-lg border border-blue-200 bg-white text-[14px] font-medium focus:outline-none"
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={newSubcatTag}
+                      onChange={(e) => setNewSubcatTag(e.target.value)}
+                      placeholder="Short Tag (optional)"
+                      className="w-full p-2 rounded-lg border border-blue-200 bg-white text-xs font-medium focus:outline-none"
+                    />
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setActiveSubcatInput(null)}
-                        className="px-3 py-1 text-[14px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-lg cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-semibold text-slate-500 bg-white border border-slate-200 rounded-lg cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleAddSubcategory(category.id)}
-                        className="px-3 py-1 text-[14px] font-bold text-white bg-[#025afc] hover:bg-[#6a32f0] rounded-lg cursor-pointer border-none shadow-xs"
+                        onClick={async () => {
+                          const ok = await addSubcategoryToParent(category.id, newSubcatName, newSubcatTag);
+                          if (ok) {
+                            setNewSubcatName('');
+                            setNewSubcatTag('');
+                            setActiveSubcatInput(null);
+                          }
+                        }}
+                        className="px-3 py-1 text-xs font-bold text-white bg-[#025afc] rounded-lg cursor-pointer border-none"
                       >
-                        Save Subcategory
+                        Save
                       </button>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-1.5 max-h-[240px] overflow-y-auto custom-scrollbar">
+                <div className="space-y-1.5 max-h-[220px] overflow-y-auto custom-scrollbar">
                   {subitems.length === 0 ? (
-                    <div className="p-3 text-center text-[14px] text-slate-400 font-medium italic bg-slate-50 rounded-xl">
-                      No subcategories added yet.
+                    <div className="p-3 text-center text-xs text-slate-400 font-medium italic bg-slate-50 rounded-xl">
+                      No subcategories yet.
                     </div>
                   ) : (
                     subitems.map((sub, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/70 hover:bg-slate-100/60 transition group/sub">
-                        <div>
-                          <span className="text-[14px] font-bold text-slate-800 block">{sub.name}</span>
-                          <span className="text-[10px] text-slate-400 font-medium">{sub.tag || 'Standard'}</span>
+                      <div
+                        key={sub.id || idx}
+                        className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/70 hover:bg-slate-100/60 transition"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-[13px] font-bold text-slate-800 block truncate">{sub.name}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleDeleteSubcategory(category.id, idx, sub.name)}
-                          className="p-1 text-slate-400 hover:text-red-600 border-none bg-transparent cursor-pointer opacity-80 group-hover/sub:opacity-100 transition"
-                          title="Delete Subcategory"
+                          className="p-1 text-slate-400 hover:text-red-600 border-none bg-transparent cursor-pointer shrink-0"
+                          title="Remove Subcategory"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -312,60 +358,124 @@ export const CategoryManager = () => {
                   )}
                 </div>
               </div>
-
             </div>
           );
         })}
       </div>
 
-      {/* Add New Main Category Modal */}
+      {/* Modal 1: Add New Main Category */}
       {showAddCatModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
                 <FolderPlus className="w-5 h-5 text-[#025afc]" />
                 <span>Add New Main Category</span>
               </div>
               <button
+                type="button"
                 onClick={() => setShowAddCatModal(false)}
-                className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center border-none cursor-pointer"
+                className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-none cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <div className="space-y-3 text-[14px]">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                Main Category Name *
+              </label>
+              <input
+                type="text"
+                value={newCatTitle}
+                onChange={(e) => setNewCatTitle(e.target.value)}
+                placeholder="e.g. Visiting Cards or Packaging & Branding"
+                className="w-full p-3 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:border-[#025afc]"
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddCatModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs cursor-pointer border-none"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAddMainCategory}
+                className="px-5 py-2 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-xs cursor-pointer border-none shadow-md"
+              >
+                Save Main Category
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: Add Subcategory & Choose Parent Category */}
+      {showAddSubcatModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                <Layers className="w-5 h-5 text-emerald-600" />
+                <span>Add Subcategory</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddSubcatModal(false)}
+                className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-none cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">Category Title *</label>
+                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">
+                  Select Parent Main Category *
+                </label>
+                <select
+                  value={targetParentCatId}
+                  onChange={(e) => setTargetParentCatId(e.target.value)}
+                  className="w-full p-3 rounded-xl border border-slate-200 font-bold text-sm bg-white focus:outline-none focus:border-emerald-500"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.title}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-slate-400 font-medium mt-1 block">
+                  Ye subcategory sirf isi chosen Main Category ke andar dikhegi.
+                </span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">
+                  Subcategory Name *
+                </label>
                 <input
                   type="text"
-                  value={newCatTitle}
-                  onChange={(e) => setNewCatTitle(e.target.value)}
-                  placeholder="e.g. Stickers & Labels"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:border-[#025afc]"
+                  value={modalSubcatName}
+                  onChange={(e) => setModalSubcatName(e.target.value)}
+                  placeholder="e.g. Spot UV / Bill Books / Paper Bags"
+                  className="w-full p-3 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">Category Badge Tag (Optional)</label>
+                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">
+                  Short Tag (Optional)
+                </label>
                 <input
                   type="text"
-                  value={newCatBadge}
-                  onChange={(e) => setNewCatBadge(e.target.value)}
-                  placeholder="e.g. HOT, POPULAR, NEW"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-[#025afc]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1 uppercase text-[10px] tracking-wider">Category Query Key</label>
-                <input
-                  type="text"
-                  value={newCatQuery}
-                  onChange={(e) => setNewCatQuery(e.target.value)}
-                  placeholder="e.g. Stickers & Labels"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:border-[#025afc]"
+                  value={modalSubcatTag}
+                  onChange={(e) => setModalSubcatTag(e.target.value)}
+                  placeholder="e.g. Offset Print"
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-emerald-500"
                 />
               </div>
             </div>
@@ -373,23 +483,27 @@ export const CategoryManager = () => {
             <div className="pt-2 flex items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowAddCatModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-[14px] cursor-pointer border-none"
+                onClick={() => setShowAddSubcatModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs cursor-pointer border-none"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={handleAddMainCategory}
-                className="px-5 py-2 rounded-xl bg-[#025afc] hover:bg-[#6a32f0] text-white font-bold text-[14px] cursor-pointer border-none shadow-md shadow-[#025afc]/20"
+                onClick={async () => {
+                  const ok = await addSubcategoryToParent(targetParentCatId, modalSubcatName, modalSubcatTag);
+                  if (ok) {
+                    setShowAddSubcatModal(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer border-none shadow-md"
               >
-                Save & Upload Category
+                Save Subcategory
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };
