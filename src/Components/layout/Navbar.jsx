@@ -6,6 +6,8 @@ import {
   FiShoppingBag,
   FiUser,
   FiChevronDown,
+  FiChevronLeft,
+  FiChevronRight,
   FiSearch,
   FiArrowRight,
   FiTruck,
@@ -316,6 +318,14 @@ export function Navbar({ currentPage, setCurrentPage }) {
 
   const closeTimeoutRef = useRef(null)
   const headerRef = useRef(null)
+  const popularScrollRef = useRef(null)
+
+  const scrollPopularServices = (direction) => {
+    const el = popularScrollRef.current
+    if (!el) return
+    const step = Math.max(200, Math.round(el.clientWidth * 0.65))
+    el.scrollBy({ left: direction * step, behavior: 'smooth' })
+  }
 
 
   // ================= FIREBASE SUBSCRIPTION =================
@@ -1162,13 +1172,34 @@ export function Navbar({ currentPage, setCurrentPage }) {
             </div>
 
 
+            {/* Left Carousel Button */}
+
+            <button
+              type="button"
+              onClick={() => scrollPopularServices(-1)}
+              aria-label="Scroll popular services left"
+              className="
+                shrink-0 w-7 h-7 rounded-full
+                bg-white hover:bg-blue-50
+                border border-slate-200 hover:border-blue-300
+                text-slate-600 hover:text-[#025afc]
+                flex items-center justify-center
+                shadow-2xs cursor-pointer transition-all active:scale-95
+              "
+            >
+              <FiChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
             {/* Horizontal Services Scroller */}
 
-            <div className="
-              flex-1 min-w-0
-              overflow-x-auto
-              no-scrollbar
-            ">
+            <div
+              ref={popularScrollRef}
+              className="
+                flex-1 min-w-0
+                overflow-x-auto scroll-smooth
+                no-scrollbar
+              "
+            >
 
               <div className="
                 flex items-center
@@ -1221,6 +1252,24 @@ export function Navbar({ currentPage, setCurrentPage }) {
 
               </div>
             </div>
+
+            {/* Right Carousel Button */}
+
+            <button
+              type="button"
+              onClick={() => scrollPopularServices(1)}
+              aria-label="Scroll popular services right"
+              className="
+                shrink-0 w-7 h-7 rounded-full
+                bg-white hover:bg-blue-50
+                border border-slate-200 hover:border-blue-300
+                text-slate-600 hover:text-[#025afc]
+                flex items-center justify-center
+                shadow-2xs cursor-pointer transition-all active:scale-95
+              "
+            >
+              <FiChevronRight className="w-3.5 h-3.5" />
+            </button>
 
 
             {/* =================================

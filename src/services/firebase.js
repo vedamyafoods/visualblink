@@ -573,6 +573,143 @@ export const deleteSocialMediaServiceFromFirestore = async (serviceId) => {
   }
 };
 
+// ── Social Media & Digital Services Categories & Subcategories ──
+const SOCIAL_CATEGORIES_LOCAL_KEY = 'visualblink_social_media_categories';
+
+const makeSocialSubObj = (catId, name, idx) => ({
+  id: `${catId}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || idx}`,
+  name,
+  search: name,
+  tag: 'Digital Service'
+});
+
+const RAW_SOCIAL_CATEGORIES = [
+  {
+    id: 'sm-cat-design',
+    title: 'Social Media Design',
+    subcategories: ['Instagram Post', 'Facebook Post', 'Instagram Story', 'Carousel Design', 'Festival Creative', 'Offer & Sale Poster', 'Social Media Banner']
+  },
+  {
+    id: 'sm-cat-marketing',
+    title: 'Social Media Marketing',
+    subcategories: ['Monthly Social Management', 'Meta Ads Management', 'WhatsApp Marketing', 'Google Business Profile', 'Lead Generation Campaign']
+  },
+  {
+    id: 'sm-cat-video',
+    title: 'Video & Reel Studio',
+    subcategories: ['Reel Editing', 'Promo & Ad Videos', 'Animated / Motion Post', 'AI Product Shoots']
+  },
+  {
+    id: 'sm-cat-web',
+    title: 'Website & Business Setup',
+    subcategories: ['Website Development', 'E-Commerce Store Setup', 'Landing Pages', 'Business Growth Kit']
+  }
+];
+
+export const DEFAULT_SOCIAL_CATEGORIES = RAW_SOCIAL_CATEGORIES.map((cat) => ({
+  id: cat.id,
+  title: cat.title,
+  items: cat.subcategories.map((name, idx) => makeSocialSubObj(cat.id, name, idx))
+}));
+
+const normalizeSocialCategories = (cats) => {
+  if (!Array.isArray(cats) || cats.length === 0) return DEFAULT_SOCIAL_CATEGORIES;
+  return cats.map((cat, idx) => {
+    const title = (cat?.title || cat?.name || `Social Category ${idx + 1}`).trim();
+    const id = cat?.id || `sm_cat_${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || idx}`;
+    const rawItems = Array.isArray(cat?.items)
+      ? cat.items
+      : (Array.isArray(cat?.subcategories) ? cat.subcategories : []);
+    const items = rawItems.map((sub, sIdx) => {
+      const subName = typeof sub === 'string' ? sub : (sub?.name || sub?.title || '');
+      const subId = (typeof sub === 'object' && sub?.id)
+        ? sub.id
+        : `${id}_${subName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || sIdx}`;
+      return {
+        id: subId,
+        name: subName,
+        search: (typeof sub === 'object' && sub?.search) || subName,
+        tag: (typeof sub === 'object' && sub?.tag) || 'Digital Service'
+      };
+    }).filter((s) => s.name);
+
+    return {
+      ...cat,
+      id,
+      title,
+      items
+    };
+  });
+};
+
+export const subscribeToSocialMediaCategories = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(SOCIAL_CATEGORIES_LOCAL_KEY);
+      return stored ? normalizeSocialCategories(JSON.parse(stored)) : DEFAULT_SOCIAL_CATEGORIES;
+    } catch {
+      return DEFAULT_SOCIAL_CATEGORIES;
+    }
+  };
+
+  onUpdate(getLocal());
+
+  const handleLocalEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('social_media_categories_updated', handleLocalEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'social_media_categories');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists() && Array.isArray(docSnap.data()?.categories)) {
+        const list = normalizeSocialCategories(docSnap.data().categories);
+        try {
+          localStorage.setItem(SOCIAL_CATEGORIES_LOCAL_KEY, JSON.stringify(list));
+        } catch { }
+        onUpdate(list);
+      } else {
+        onUpdate(getLocal());
+      }
+    }, (err) => {
+      console.warn('Social media categories listener note:', err.message);
+      onUpdate(getLocal());
+    });
+  } catch {
+    onUpdate(getLocal());
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('social_media_categories_updated', handleLocalEvt);
+    }
+  };
+};
+
+export const saveSocialMediaCategoriesToFirestore = async (categoriesData) => {
+  const normalized = normalizeSocialCategories(categoriesData);
+  try {
+    localStorage.setItem(SOCIAL_CATEGORIES_LOCAL_KEY, JSON.stringify(normalized));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('social_media_categories_updated'));
+    }
+  } catch { }
+
+  try {
+    const docRef = doc(db, 'site_settings', 'social_media_categories');
+    await setDoc(docRef, {
+      categories: normalized,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Saving social media categories Firestore note:', err.message);
+    return false;
+  }
+};
+
 export const updateOrderStatusInFirestore = async (orderId, newStatus) => {
   try {
     const orderRef = doc(db, 'orders', orderId);

@@ -15,11 +15,19 @@ import {
   EyeOff,
   Percent,
   Zap,
-  Cloud
+  Cloud,
+  Grid,
+  Layers,
+  FolderPlus,
+  X
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
 import { CloudinaryMediaPickerModal } from '../cloudinary/CloudinaryMediaPickerModal';
+import { DEFAULT_SOCIAL_CATEGORIES } from '../../../services/firebase';
+
+const createSlug = (str) =>
+  (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const SERVICE_CATEGORIES = [
   {
@@ -125,6 +133,8 @@ const EMPTY_FORM = {
   deliveryTime: '24-48 Hours',
   revisions: '2 Revisions Included',
   deliverables: 'High-Res PNG/JPG + Print/Web Ready Formats',
+  socialCategory: '',
+  socialSubcategory: '',
   summary: '',
   description: '',
   images: [],
@@ -196,9 +206,12 @@ export const SocialMediaServicesManager = () => {
   const {
     socialMediaServices = [],
     saveSocialMediaService,
-    removeSocialMediaService
+    removeSocialMediaService,
+    socialMediaCategories = [],
+    updateSocialMediaCategories
   } = useAdmin();
 
+  const [activeSectionTab, setActiveSectionTab] = useState('services'); // 'services' | 'categories'
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -209,6 +222,38 @@ export const SocialMediaServicesManager = () => {
   const [filterPlatform, setFilterPlatform] = useState('All');
   const [newImgUrl, setNewImgUrl] = useState('');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+
+  // Quick Add Social Category / Subcategory inside Modal
+  const [showInlineCat, setShowInlineCat] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+  const [showInlineSub, setShowInlineSub] = useState(false);
+  const [inlineSubName, setInlineSubName] = useState('');
+
+  // Tab 2: Social Categories & Subcategories Master State
+  const [catSearch, setCatSearch] = useState('');
+  const [showAddCatModal, setShowAddCatModal] = useState(false);
+  const [newSocialCatTitle, setNewSocialCatTitle] = useState('');
+  const [showAddSubModal, setShowAddSubModal] = useState(false);
+  const [targetParentCatId, setTargetParentCatId] = useState('');
+  const [modalSubName, setModalSubName] = useState('');
+  const [activeCardSubInput, setActiveCardSubInput] = useState(null);
+  const [cardSubName, setCardSubName] = useState('');
+  const [catToast, setCatToast] = useState('');
+
+  const effectiveSocialCategories = socialMediaCategories && socialMediaCategories.length > 0
+    ? socialMediaCategories
+    : DEFAULT_SOCIAL_CATEGORIES;
+
+  const triggerCatToast = (msg) => {
+    setCatToast(msg);
+    setTimeout(() => setCatToast(''), 3000);
+  };
+
+  // Resolve subcategories belonging ONLY to selected formData.socialCategory
+  const selectedModalCatObj = effectiveSocialCategories.find(
+    (c) => createSlug(c.title) === createSlug(formData.socialCategory) || createSlug(c.id) === createSlug(formData.socialCategory)
+  );
+  const modalSubcategories = (selectedModalCatObj?.items || []).map((s) => s.name).filter(Boolean);
 
   const computeFinalPrice = (priceVal, discountVal, discountType) => {
     const p = Math.max(0, Number(priceVal) || 0);
@@ -222,7 +267,14 @@ export const SocialMediaServicesManager = () => {
 
   const openCreateModal = () => {
     setEditingService(null);
-    setFormData(EMPTY_FORM);
+    const firstCat = effectiveSocialCategories[0];
+    setFormData({
+      ...EMPTY_FORM,
+      socialCategory: firstCat?.title || 'Social Media Design',
+      socialSubcategory: firstCat?.items?.[0]?.name || ''
+    });
+    setShowInlineCat(false);
+    setShowInlineSub(false);
     setIsModalOpen(true);
   };
 
@@ -244,12 +296,16 @@ export const SocialMediaServicesManager = () => {
       navigationMenuTitle: srv.navigationMenuTitle || matchedCat.menuTitle,
       navigationSubmenuId: srv.navigationSubmenuId || matchedCat.submenuId,
       navigationSubmenuTitle: srv.navigationSubmenuTitle || matchedCat.submenuTitle,
+      socialCategory: srv.socialCategory || srv.category || effectiveSocialCategories[0]?.title || '',
+      socialSubcategory: srv.socialSubcategory || srv.subcategory || '',
       platforms: Array.isArray(srv.platforms) && srv.platforms.length > 0
         ? srv.platforms
         : (srv.platform ? [srv.platform] : ['Instagram']),
       images: imgs,
       image: imgs[0] || srv.image || ''
     });
+    setShowInlineCat(false);
+    setShowInlineSub(false);
     setIsModalOpen(true);
   };
 
@@ -355,11 +411,17 @@ export const SocialMediaServicesManager = () => {
     setSaving(true);
     try {
       const cleanImages = (formData.images || []).filter(Boolean);
+      const chosenSocialCat = (formData.socialCategory || '').trim() || formData.navigationMenuTitle || 'Social Media Marketing';
+      const chosenSocialSub = (formData.socialSubcategory || '').trim() || formData.navigationSubmenuTitle || formData.designType || '';
       const payload = {
         ...formData,
         title: formData.title.trim(),
         name: formData.title.trim(),
         slug: formData.slug || formData.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        socialCategory: chosenSocialCat,
+        socialSubcategory: chosenSocialSub,
+        category: chosenSocialCat,
+        subcategory: chosenSocialSub,
         images: cleanImages,
         image: cleanImages[0] || formData.image || '',
         platform: formData.platforms?.[0] || formData.platform || 'Instagram'
@@ -413,18 +475,241 @@ export const SocialMediaServicesManager = () => {
             Social Media &amp; Digital Services Manager
           </h2>
           <p className="text-[13.5px] text-purple-100 max-w-2xl mt-1 font-medium">
-            Add &amp; manage Social Media Design, Social Media Marketing, Reel Editing, Meta Ads &amp; Digital packages. Syncs live to the header &amp; ?page=products#catalog!
+            Manage Social Media services AND custom Categories / Subcategories synced directly to the website&rsquo;s Social Media Marketing view!
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveSectionTab('categories')}
+            className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-[13px] flex items-center gap-2 border border-white/25 transition cursor-pointer"
+          >
+            <Grid className="w-4 h-4" /> Manage Categories ({effectiveSocialCategories.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="px-5 py-3 rounded-2xl bg-white hover:bg-purple-50 text-[#4f46e5] font-bold text-[14px] flex items-center gap-2 shadow-lg transition cursor-pointer border-none active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Social Media Service
+          </button>
+        </div>
+      </div>
+
+      {/* Section Switcher Tabs */}
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs inline-flex items-center gap-1.5">
         <button
           type="button"
-          onClick={openCreateModal}
-          className="px-5 py-3 rounded-2xl bg-white hover:bg-purple-50 text-[#4f46e5] font-bold text-[14px] flex items-center gap-2 shadow-lg transition cursor-pointer border-none active:scale-95"
+          onClick={() => setActiveSectionTab('services')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border-none cursor-pointer transition ${
+            activeSectionTab === 'services'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'bg-transparent text-slate-600 hover:bg-slate-100'
+          }`}
         >
-          <Plus className="w-4 h-4" /> Add Social Media Service
+          <Share2 className="w-3.5 h-3.5" /> Services Catalog ({socialMediaServices.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSectionTab('categories')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border-none cursor-pointer transition ${
+            activeSectionTab === 'categories'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'bg-transparent text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" /> Categories &amp; Subcategories ({effectiveSocialCategories.length})
         </button>
       </div>
+
+      {catToast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl border border-purple-400/40 flex items-center gap-2.5 text-xs font-bold">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{catToast}</span>
+        </div>
+      )}
+
+      {activeSectionTab === 'categories' ? (
+        <div className="space-y-5">
+          {/* Social Categories Toolbar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[200px] max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={catSearch}
+                onChange={(e) => setCatSearch(e.target.value)}
+                placeholder="Search social media categories or subcategories..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-purple-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const bySlug = new Map(effectiveSocialCategories.map((c) => [createSlug(c.title), c]));
+                  const merged = [...effectiveSocialCategories];
+                  DEFAULT_SOCIAL_CATEGORIES.forEach((def) => {
+                    if (!bySlug.has(createSlug(def.title))) merged.push(def);
+                  });
+                  await updateSocialMediaCategories(merged);
+                  triggerCatToast('Synced default Social Media categories cleanly.');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 cursor-pointer"
+              >
+                Load Defaults
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetParentCatId(effectiveSocialCategories[0]?.id || '');
+                  setModalSubName('');
+                  setShowAddSubModal(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 border-none cursor-pointer shadow-xs"
+              >
+                <Layers className="w-3.5 h-3.5" /> + Add Subcategory
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNewSocialCatTitle('');
+                  setShowAddCatModal(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1.5 border-none cursor-pointer shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" /> + Add Main Category
+              </button>
+            </div>
+          </div>
+
+          {/* Social Categories Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {effectiveSocialCategories
+              .filter((c) => {
+                const q = catSearch.toLowerCase().trim();
+                if (!q) return true;
+                return (
+                  (c.title || '').toLowerCase().includes(q) ||
+                  (c.items || []).some((s) => (s.name || '').toLowerCase().includes(q))
+                );
+              })
+              .map((cat) => {
+                const subs = cat.items || [];
+                return (
+                  <div key={cat.id || cat.title} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+                    <div className="p-4 bg-purple-50/60 border-b border-purple-100 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-slate-900 truncate m-0">{cat.title}</h3>
+                        <span className="text-[11px] font-semibold text-purple-700">{subs.length} subcategories</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (window.confirm(`Delete Social Media Category "${cat.title}"?`)) {
+                            await updateSocialMediaCategories(effectiveSocialCategories.filter((c) => c.id !== cat.id));
+                            triggerCatToast(`Deleted "${cat.title}".`);
+                          }
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border-none bg-transparent cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="p-4 space-y-2 flex-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                          Subcategories
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCardSubInput(activeCardSubInput === cat.id ? null : cat.id);
+                            setCardSubName('');
+                          }}
+                          className="text-xs font-bold text-purple-600 hover:underline bg-transparent border-none cursor-pointer flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Quick Add
+                        </button>
+                      </div>
+
+                      {activeCardSubInput === cat.id && (
+                        <div className="flex items-center gap-1.5 p-2 rounded-xl bg-purple-50 border border-purple-200">
+                          <input
+                            type="text"
+                            value={cardSubName}
+                            onChange={(e) => setCardSubName(e.target.value)}
+                            placeholder="Subcategory name..."
+                            className="flex-1 p-1.5 rounded-lg border border-purple-200 bg-white text-xs font-bold focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const sName = cardSubName.trim();
+                              if (!sName) return;
+                              const next = effectiveSocialCategories.map((c) => {
+                                if (c.id !== cat.id) return c;
+                                if ((c.items || []).some((x) => createSlug(x.name) === createSlug(sName))) return c;
+                                return {
+                                  ...c,
+                                  items: [
+                                    ...(c.items || []),
+                                    { id: `${c.id}_${createSlug(sName)}`, name: sName, search: sName, tag: 'Digital Service' }
+                                  ]
+                                };
+                              });
+                              await updateSocialMediaCategories(next);
+                              setCardSubName('');
+                              setActiveCardSubInput(null);
+                              triggerCatToast(`Added "${sName}" to ${cat.title}.`);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold text-xs border-none cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto custom-scrollbar">
+                        {subs.length === 0 ? (
+                          <div className="p-3 text-center text-xs text-slate-400 italic bg-slate-50 rounded-xl">
+                            No subcategories yet.
+                          </div>
+                        ) : (
+                          subs.map((sub, idx) => (
+                            <div key={sub.id || idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                              <span className="text-xs font-bold text-slate-800 truncate">{sub.name}</span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const next = effectiveSocialCategories.map((c) =>
+                                    c.id === cat.id ? { ...c, items: (c.items || []).filter((_, i) => i !== idx) } : c
+                                  );
+                                  await updateSocialMediaCategories(next);
+                                  triggerCatToast(`Removed "${sub.name}".`);
+                                }}
+                                className="p-1 text-slate-400 hover:text-rose-600 border-none bg-transparent cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* Stats Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -598,6 +883,8 @@ export const SocialMediaServicesManager = () => {
           })}
         </div>
       )}
+        </>
+      )}
 
       {/* Simple Add / Edit Service Modal */}
       {isModalOpen && (
@@ -674,7 +961,7 @@ export const SocialMediaServicesManager = () => {
 
                   <div>
                     <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                      Header Menu &amp; Category Placement *
+                      Header Menu Placement *
                     </label>
                     <select
                       value={formData.categoryKey}
@@ -702,6 +989,133 @@ export const SocialMediaServicesManager = () => {
                         <option key={dt} value={dt}>{dt}</option>
                       ))}
                     </select>
+                  </div>
+
+                  {/* Dependent Social Media Category Selector */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Social Category *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineCat(!showInlineCat)}
+                        className="text-[10px] font-bold text-purple-600 hover:text-purple-800 bg-purple-50 px-2 py-0.5 rounded-lg border-none cursor-pointer"
+                      >
+                        + Quick Add Category
+                      </button>
+                    </div>
+
+                    {showInlineCat ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={inlineCatName}
+                          onChange={(e) => setInlineCatName(e.target.value)}
+                          placeholder="e.g. Meta Ads Campaigns"
+                          className="flex-1 p-2.5 rounded-xl border border-purple-400 text-xs font-bold bg-purple-50/40"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const cTitle = inlineCatName.trim();
+                            if (!cTitle) return;
+                            const exists = effectiveSocialCategories.some((c) => createSlug(c.title) === createSlug(cTitle));
+                            if (!exists) {
+                              await updateSocialMediaCategories([
+                                ...effectiveSocialCategories,
+                                { id: `sm_cat_${createSlug(cTitle)}`, title: cTitle, items: [] }
+                              ]);
+                            }
+                            setFormData({ ...formData, socialCategory: cTitle, socialSubcategory: '' });
+                            setInlineCatName('');
+                            setShowInlineCat(false);
+                          }}
+                          className="px-3 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold border-none cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={formData.socialCategory || ''}
+                        onChange={(e) => setFormData({ ...formData, socialCategory: e.target.value, socialSubcategory: '' })}
+                        className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
+                      >
+                        <option value="">-- Select Social Category --</option>
+                        {effectiveSocialCategories.map((c) => (
+                          <option key={c.id || c.title} value={c.title}>{c.title}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Dependent Social Media Subcategory Selector */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Subcategory ({formData.socialCategory || 'Pick Category'})
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineSub(!showInlineSub)}
+                        className="text-[10px] font-bold text-purple-600 hover:text-purple-800 bg-purple-50 px-2 py-0.5 rounded-lg border-none cursor-pointer"
+                      >
+                        + Quick Add Subcategory
+                      </button>
+                    </div>
+
+                    {showInlineSub ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={inlineSubName}
+                          onChange={(e) => setInlineSubName(e.target.value)}
+                          placeholder={`Add inside ${formData.socialCategory || 'category'}...`}
+                          className="flex-1 p-2.5 rounded-xl border border-purple-400 text-xs font-bold bg-purple-50/40"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const sName = inlineSubName.trim();
+                            if (!sName || !formData.socialCategory) return;
+                            const nextCats = effectiveSocialCategories.map((c) => {
+                              if (createSlug(c.title) !== createSlug(formData.socialCategory)) return c;
+                              if ((c.items || []).some((x) => createSlug(x.name) === createSlug(sName))) return c;
+                              return {
+                                ...c,
+                                items: [
+                                  ...(c.items || []),
+                                  { id: `${c.id}_${createSlug(sName)}`, name: sName, search: sName, tag: 'Digital Service' }
+                                ]
+                              };
+                            });
+                            await updateSocialMediaCategories(nextCats);
+                            setFormData({ ...formData, socialSubcategory: sName });
+                            setInlineSubName('');
+                            setShowInlineSub(false);
+                          }}
+                          className="px-3 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold border-none cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={formData.socialSubcategory || ''}
+                        onChange={(e) => setFormData({ ...formData, socialSubcategory: e.target.value })}
+                        className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
+                      >
+                        <option value="">
+                          {modalSubcategories.length > 0
+                            ? `-- Select Subcategory (${modalSubcategories.length}) --`
+                            : '-- No Subcategory Yet --'}
+                        </option>
+                        {modalSubcategories.map((subName, idx) => (
+                          <option key={`${subName}-${idx}`} value={subName}>{subName}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 </div>
 
@@ -1005,6 +1419,119 @@ export const SocialMediaServicesManager = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Add Social Main Category Modal */}
+      {showAddCatModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <span className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <FolderPlus className="w-5 h-5 text-purple-600" /> Add Social Media Category
+              </span>
+              <button type="button" onClick={() => setShowAddCatModal(false)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 border-none cursor-pointer">
+                <X className="w-4 h-4 mx-auto" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Category Name *</label>
+              <input
+                type="text"
+                value={newSocialCatTitle}
+                onChange={(e) => setNewSocialCatTitle(e.target.value)}
+                placeholder="e.g. Performance Ads / Branding"
+                className="w-full p-3 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-purple-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddCatModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold border-none cursor-pointer">Cancel</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const title = newSocialCatTitle.trim();
+                  if (!title) return;
+                  if (effectiveSocialCategories.some((c) => createSlug(c.title) === createSlug(title))) {
+                    alert('Category already exists.');
+                    return;
+                  }
+                  await updateSocialMediaCategories([
+                    ...effectiveSocialCategories,
+                    { id: `sm_cat_${createSlug(title)}`, title, items: [] }
+                  ]);
+                  setShowAddCatModal(false);
+                  triggerCatToast(`Added "${title}".`);
+                }}
+                className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold border-none cursor-pointer"
+              >
+                Save Category
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Social Subcategory Modal (Choose Parent Category) */}
+      {showAddSubModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <span className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-emerald-600" /> Add Social Subcategory
+              </span>
+              <button type="button" onClick={() => setShowAddSubModal(false)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 border-none cursor-pointer">
+                <X className="w-4 h-4 mx-auto" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Parent Social Category *</label>
+                <select
+                  value={targetParentCatId}
+                  onChange={(e) => setTargetParentCatId(e.target.value)}
+                  className="w-full p-3 rounded-xl border border-slate-200 text-sm font-bold bg-white"
+                >
+                  {effectiveSocialCategories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.title}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Subcategory Name *</label>
+                <input
+                  type="text"
+                  value={modalSubName}
+                  onChange={(e) => setModalSubName(e.target.value)}
+                  placeholder="e.g. Instagram Reels / Meta Lead Ads"
+                  className="w-full p-3 rounded-xl border border-slate-200 text-sm font-bold"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddSubModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold border-none cursor-pointer">Cancel</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const sName = modalSubName.trim();
+                  if (!sName || !targetParentCatId) return;
+                  const next = effectiveSocialCategories.map((c) => {
+                    if (c.id !== targetParentCatId) return c;
+                    if ((c.items || []).some((x) => createSlug(x.name) === createSlug(sName))) return c;
+                    return {
+                      ...c,
+                      items: [...(c.items || []), { id: `${c.id}_${createSlug(sName)}`, name: sName, search: sName, tag: 'Digital Service' }]
+                    };
+                  });
+                  await updateSocialMediaCategories(next);
+                  setShowAddSubModal(false);
+                  triggerCatToast(`Added subcategory "${sName}".`);
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold border-none cursor-pointer"
+              >
+                Save Subcategory
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

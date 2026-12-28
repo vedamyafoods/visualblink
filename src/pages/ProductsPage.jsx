@@ -26,7 +26,7 @@ import {
   FiLayers
 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices, subscribeToCatalogCategories } from '../services/firebase'
+import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices, subscribeToCatalogCategories, subscribeToSocialMediaCategories } from '../services/firebase'
 import { ProductDetailPage } from './ProductDetailPage'
 
 const createSlug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -80,6 +80,9 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
   const [liveSocialServices, setLiveSocialServices] = useState([])
   const [liveMegamenuCats, setLiveMegamenuCats] = useState([])
   const [liveCatalogCats, setLiveCatalogCats] = useState([])
+  const [liveSocialCats, setLiveSocialCats] = useState([])
+  const [selectedSocialCategory, setSelectedSocialCategory] = useState('All')
+  const [selectedSocialSubcategory, setSelectedSocialSubcategory] = useState('All')
   const [loadingProducts, setLoadingProducts] = useState(true)
 
   // Subscribe to live Firestore products & social media services
@@ -88,6 +91,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     let socialUnsub;
     let menuUnsub;
     let catUnsub;
+    let socialCatUnsub;
 
     prodsUnsub = subscribeToProducts((prods) => {
       setLiveProducts(prods || []);
@@ -106,11 +110,16 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       setLiveCatalogCats(data || []);
     });
 
+    socialCatUnsub = subscribeToSocialMediaCategories((data) => {
+      setLiveSocialCats(data || []);
+    });
+
     return () => {
       if (prodsUnsub) prodsUnsub();
       if (socialUnsub) socialUnsub();
       if (menuUnsub) menuUnsub();
       if (catUnsub) catUnsub();
+      if (socialCatUnsub) socialCatUnsub();
     };
   }, []);
 
@@ -130,8 +139,10 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
           name: s.name || s.title || 'Social Media Service',
           slug: s.slug || createSlug(s.title || s.name),
           isSocialService: true,
-          category: s.navigationMenuTitle || 'Digital Marketing',
-          subcategory: s.navigationSubmenuTitle || s.designType || 'Social Media Service',
+          socialCategory: s.socialCategory || s.category || s.navigationSubmenuTitle || 'Social Media Marketing',
+          socialSubcategory: s.socialSubcategory || s.subcategory || s.navigationSubmenuTitle || s.designType || '',
+          category: s.socialCategory || s.category || s.navigationMenuTitle || 'Digital Marketing',
+          subcategory: s.socialSubcategory || s.subcategory || s.navigationSubmenuTitle || s.designType || 'Social Media Service',
           navigationMenuId: s.navigationMenuId || 'digital_marketing',
           navigationMenuTitle: s.navigationMenuTitle || 'Digital Marketing',
           navigationSubmenuId: s.navigationSubmenuId || '',
@@ -151,6 +162,8 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
             ...(Array.isArray(s.platforms) ? s.platforms : []),
             s.platform,
             s.designType,
+            s.socialCategory,
+            s.socialSubcategory,
             s.navigationSubmenuTitle,
             s.navigationMenuTitle,
             s.deliveryTime,
@@ -182,6 +195,8 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       setSearchTermState(q);
       setSelectedSubcategory(subcat);
       setSelectedSubmenuState(sm);
+      setSelectedSocialCategory('All');
+      setSelectedSocialSubcategory('All');
 
       const allProds = allCatalogItems;
       if (productSlugParam && allProds.length > 0) {
@@ -237,7 +252,19 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     );
   }, [liveMegamenuCats, activeCategory, activeMenu]);
 
-  // Dynamic Categories list from Catalog Categories, Megamenu & Live Products
+  // Detect when user navigated into Social Media Marketing / Digital Services view
+  const isSocialMediaContext = useMemo(() => {
+    const contextText = `${activeCategory} ${activeMenu} ${selectedSubmenu} ${activeNavMenu?.title || ''}`.toLowerCase();
+    return (
+      activeNavMenu?.navSlot === 'highlight' ||
+      contextText.includes('social') ||
+      contextText.includes('digital-marketing') ||
+      contextText.includes('digital marketing') ||
+      ['reel-editing', 'google-business', 'whatsapp-marketing', 'meta-ads'].includes(createSlug(selectedSubmenu))
+    );
+  }, [activeCategory, activeMenu, selectedSubmenu, activeNavMenu]);
+
+  // Dynamic Categories list from Catalog Categories, Megamenu & Live Products (or Social Categories in Social Mode)
   const categories = useMemo(() => {
     const list = ['All'];
     const seenSlugs = new Set(['all']);
@@ -250,14 +277,26 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       }
     };
 
+    if (isSocialMediaContext) {
+      (liveSocialCats || []).forEach((c) => pushCat(c.title));
+      (allCatalogItems || []).filter((p) => p.isSocialService).forEach((p) => pushCat(p.socialCategory || p.category));
+      return list;
+    }
+
     (liveCatalogCats || []).forEach((c) => pushCat(c.title));
     (liveMegamenuCats || []).forEach((c) => pushCat(c.title));
     (allCatalogItems || []).forEach((p) => pushCat(p.category));
     return list;
-  }, [liveCatalogCats, liveMegamenuCats, allCatalogItems]);
+  }, [isSocialMediaContext, liveSocialCats, liveCatalogCats, liveMegamenuCats, allCatalogItems]);
 
   // Sidebar Category Selection Handler
   const setActiveCategory = (cat) => {
+    if (isSocialMediaContext) {
+      setSelectedSocialCategory(cat);
+      setSelectedSocialSubcategory('All');
+      setSelectedSubmenuState('');
+      return;
+    }
     setActiveCategoryState(cat);
     const targetMenuObj = (liveMegamenuCats || []).find(c => c.title === cat || c.id === cat);
     const targetMenuId = cat === 'All' ? '' : (targetMenuObj?.id || createSlug(cat));
@@ -300,6 +339,8 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     setActiveMenuState('');
     setSelectedSubcategory('All');
     setSelectedSubmenuState('');
+    setSelectedSocialCategory('All');
+    setSelectedSocialSubcategory('All');
     setSelectedFinish('All');
     setSelectedTurnaround('All');
     setSelectedOrientation('All');
@@ -388,7 +429,40 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     let matchesCategory = false;
     const isAllCategories = activeCategory === 'All' && (!activeMenu || activeMenu === 'All');
 
-    if (isAllCategories) {
+    if (isSocialMediaContext) {
+      if (!p.isSocialService) return false;
+      const socialCatSlug = createSlug(selectedSocialCategory);
+      const socialSubSlug = createSlug(selectedSocialSubcategory);
+
+      const matchesSocialCat = selectedSocialCategory === 'All' || (
+        createSlug(p.socialCategory) === socialCatSlug ||
+        createSlug(p.category) === socialCatSlug ||
+        createSlug(p.navigationSubmenuTitle) === socialCatSlug ||
+        (p.tags && p.tags.some((t) => createSlug(t) === socialCatSlug))
+      );
+
+      const matchesSocialSub = selectedSocialSubcategory === 'All' || (
+        createSlug(p.socialSubcategory) === socialSubSlug ||
+        createSlug(p.subcategory) === socialSubSlug ||
+        createSlug(p.navigationSubmenuTitle) === socialSubSlug ||
+        createSlug(p.designType) === socialSubSlug ||
+        (p.tags && p.tags.some((t) => createSlug(t) === socialSubSlug)) ||
+        (p.title || '').toLowerCase().includes(selectedSocialSubcategory.toLowerCase())
+      );
+
+      const urlSubSlug = createSlug(selectedSubmenu);
+      const matchesUrlPopularSub =
+        !(selectedSocialCategory === 'All' && selectedSocialSubcategory === 'All' && urlSubSlug && urlSubSlug !== 'social-media-marketing') ||
+        createSlug(p.navigationSubmenuId) === urlSubSlug ||
+        createSlug(p.navigationSubmenuTitle) === urlSubSlug ||
+        createSlug(p.socialSubcategory) === urlSubSlug ||
+        createSlug(p.socialCategory) === urlSubSlug ||
+        (p.tags && p.tags.some((t) => createSlug(t) === urlSubSlug));
+
+      matchesCategory = matchesSocialCat && matchesUrlPopularSub;
+      // Check subcategory via existing flow + socialSubcategory override below
+      if (!matchesSocialSub) return false;
+    } else if (isAllCategories) {
       matchesCategory = true;
     } else {
       const pMenuId = p.navigationMenuId || p.headerMenuId;
@@ -443,7 +517,9 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
       : ((selectedSubcategory && selectedSubcategory !== 'All') ? selectedSubcategory : null);
 
     let matchesSubcategory = false;
-    if (!activeSub) {
+    if (isSocialMediaContext) {
+      matchesSubcategory = true;
+    } else if (!activeSub) {
       // No submenu filter applied: all products belonging to this menu match
       matchesSubcategory = true;
     } else {
@@ -722,18 +798,103 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
           {/* LEFT COLUMN: FILTERS SIDEBAR (3 cols) */}
           <div className={`lg:col-span-3 space-y-5 ${isMobileFilterOpen ? 'block' : 'hidden lg:block'}`}>
 
-            {/* Categories Card */}
+            {/* Categories Card (Switch to Admin Social Categories + Expandable Subcategory Dropdown in Social Mode) */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <span>Categories</span>
+                <span>{isSocialMediaContext ? 'Social Media Categories' : 'Categories'}</span>
                 <span className="text-[10px] font-bold text-slate-400">{categories.length - 1}</span>
               </h3>
               <div className="space-y-1.5">
                 {categories.map((cat) => {
+                  const catSlug = createSlug(cat);
+
+                  if (isSocialMediaContext) {
+                    const isSelected = selectedSocialCategory === cat;
+                    const socialPool = pool.filter((p) => p.isSocialService);
+                    const catCount = cat === 'All'
+                      ? socialPool.length
+                      : socialPool.filter((p) =>
+                        createSlug(p.socialCategory) === catSlug ||
+                        createSlug(p.category) === catSlug ||
+                        createSlug(p.navigationSubmenuTitle) === catSlug ||
+                        (p.tags && p.tags.some((t) => createSlug(t) === catSlug))
+                      ).length;
+
+                    const matchingSocialCatObj = (liveSocialCats || []).find((c) => createSlug(c.title) === catSlug);
+                    const inlineSubs = (matchingSocialCatObj?.items || []).map((s) => s.name).filter(Boolean);
+
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (cat === 'All') {
+                              setSelectedSocialCategory('All');
+                              setSelectedSocialSubcategory('All');
+                              setSelectedSubmenuState('');
+                            } else {
+                              setSelectedSocialCategory(cat);
+                              setSelectedSocialSubcategory('All');
+                              setSelectedSubmenuState('');
+                            }
+                          }}
+                          className={`w-full text-left px-3.5 py-2.5 rounded-2xl text-[13px] font-bold transition-all flex items-center justify-between border cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#025afc] text-white border-[#025afc] shadow-xs'
+                              : 'bg-slate-50 text-slate-700 border-slate-100 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="truncate">{cat === 'All' ? 'All Social Services' : cat}</span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                              {catCount}
+                            </span>
+                            {cat !== 'All' && inlineSubs.length > 0 && (
+                              <FiChevronDown className={`w-3.5 h-3.5 transition-transform ${isSelected ? 'rotate-180 text-white' : 'text-slate-400'}`} />
+                            )}
+                          </span>
+                        </button>
+
+                        {/* Expandable Subcategories Dropdown right under clicked Social Category */}
+                        {isSelected && cat !== 'All' && inlineSubs.length > 0 && (
+                          <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#025afc]/30 ml-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedSocialSubcategory('All')}
+                              className={`w-full text-left px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition ${
+                                selectedSocialSubcategory === 'All'
+                                  ? 'bg-[#07152F] text-white border-[#07152F]'
+                                  : 'bg-white text-slate-600 border-slate-200/80 hover:bg-blue-50'
+                              }`}
+                            >
+                              All {cat}
+                            </button>
+                            {inlineSubs.map((subName) => {
+                              const isSubActive = createSlug(selectedSocialSubcategory) === createSlug(subName);
+                              return (
+                                <button
+                                  key={subName}
+                                  type="button"
+                                  onClick={() => setSelectedSocialSubcategory(subName)}
+                                  className={`w-full text-left px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition ${
+                                    isSubActive
+                                      ? 'bg-[#07152F] text-white border-[#07152F]'
+                                      : 'bg-white text-slate-600 border-slate-200/80 hover:bg-blue-50'
+                                  }`}
+                                >
+                                  {subName}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
                   const isSelected = activeCategory === cat;
 
                   // Calculate exact matching count across catalog category & navigation menu
-                  const catSlug = createSlug(cat);
                   const catCount = cat === 'All'
                     ? pool.length
                     : pool.filter(p => {
@@ -769,8 +930,8 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
               </div>
             </div>
 
-            {/* Subcategories Filter Card */}
-            {availableSubcategories.length > 0 && (
+            {/* Subcategories Filter Card (Print Catalog only; Social Mode uses inline expandable dropdown above) */}
+            {!isSocialMediaContext && availableSubcategories.length > 0 && (
               <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
                 <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <span>Subcategories</span>
@@ -929,17 +1090,17 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                       </div>
 
                       {/* Product Info & Action Bar */}
-                      <div className="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-4">
-                        <div className="space-y-2.5">
+                      <div className="p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-2.5">
+                        <div className="space-y-1.5">
                           <h3
                             onClick={() => setSelectedProduct(prod)}
-                            className="font-bold text-[15px] sm:text-base text-[#0B1633] leading-snug line-clamp-2 min-h-[2.6rem] group-hover:text-[#025afc] transition-colors cursor-pointer m-0"
+                            className="font-bold text-[15px] text-[#0B1633] leading-tight line-clamp-2 group-hover:text-[#025afc] transition-colors cursor-pointer m-0"
                           >
                             {prod.title}
                           </h3>
 
                           {/* Category / Subcategory Pills */}
-                          <div className="flex flex-wrap items-center gap-1.5 min-h-[1.5rem] text-[10.5px] font-bold">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
                             {subLabel ? (
                               <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#025afc] border border-blue-100 truncate max-w-full">
                                 {subLabel}
@@ -957,7 +1118,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                           </div>
 
                           {/* Starting Price Row */}
-                          <div className="pt-1 flex items-baseline justify-between gap-2">
+                          <div className="pt-0.5 flex items-baseline justify-between gap-2">
                             <div className="flex items-baseline gap-1.5 flex-wrap">
                               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                                 {prod.isSocialService ? 'Price' : 'Starting'}
@@ -974,7 +1135,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
                         </div>
 
                         {/* Action Bar */}
-                        <div className="pt-3 border-t border-slate-100 mt-auto">
+                        <div className="pt-2.5 border-t border-slate-100 mt-auto">
                           <button
                             type="button"
                             onClick={() => setSelectedProduct(prod)}

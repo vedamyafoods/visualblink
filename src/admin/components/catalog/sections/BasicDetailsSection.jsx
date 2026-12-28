@@ -425,8 +425,106 @@ export const BasicDetailsSection = ({
             value={formData.summary}
             onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
             className="w-full p-3 rounded-xl border border-slate-200 font-medium text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-[14px]"
-            placeholder="Brief description visible on product cards..."
+            placeholder="Brief description visible on product page..."
           />
+        </div>
+
+        {/* Point-Wise Product Description & Overview Editor */}
+        <div className="md:col-span-2 bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block font-bold text-slate-800 uppercase text-[10.5px] tracking-wider">
+                Product Description &amp; Overview (Point-Wise / Paragraph)
+              </label>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Add bullet points below to display clean point-wise highlights inside &ldquo;Product Description &amp; Overview&rdquo;.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setFormData((prev) => ({
+                  ...prev,
+                  descriptionPoints: [...(Array.isArray(prev.descriptionPoints) ? prev.descriptionPoints : []), '']
+                }))
+              }
+              className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 border-none cursor-pointer shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Bullet Point
+            </button>
+          </div>
+
+          {/* Bullet Points List */}
+          {Array.isArray(formData.descriptionPoints) && formData.descriptionPoints.length > 0 && (
+            <div className="space-y-2">
+              {formData.descriptionPoints.map((pt, pIdx) => (
+                <div key={pIdx} className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                    {pIdx + 1}
+                  </span>
+                  <input
+                    type="text"
+                    value={pt}
+                    onChange={(e) => {
+                      const next = [...formData.descriptionPoints];
+                      next[pIdx] = e.target.value;
+                      setFormData({ ...formData, descriptionPoints: next });
+                    }}
+                    placeholder={`Point ${pIdx + 1} (e.g. 100 Sheets per pad with sharp multicolor print)`}
+                    className="flex-1 p-2.5 rounded-xl border border-slate-200 bg-white text-[13px] font-medium text-slate-800 focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = formData.descriptionPoints.filter((_, idx) => idx !== pIdx);
+                      setFormData({ ...formData, descriptionPoints: next });
+                    }}
+                    className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 border-none bg-transparent cursor-pointer"
+                    title="Remove point"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Optional Intro / Multi-Line Textarea */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[10px] font-bold uppercase text-slate-500">
+                Additional Overview Paragraph or Multi-Line Points (One line per point)
+              </span>
+              {formData.description && formData.description.includes('\n') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lines = formData.description
+                      .split(/\r?\n/)
+                      .map((l) => l.replace(/^[-•*\d.)\s]+/, '').trim())
+                      .filter(Boolean);
+                    if (lines.length > 0) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        descriptionPoints: [...(Array.isArray(prev.descriptionPoints) ? prev.descriptionPoints : []), ...lines],
+                        description: ''
+                      }));
+                    }
+                  }}
+                  className="text-[10.5px] font-bold text-blue-600 hover:underline bg-transparent border-none cursor-pointer p-0"
+                >
+                  Convert lines to bullet points ↑
+                </button>
+              )}
+            </div>
+            <textarea
+              rows={3}
+              value={formData.description || ''}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full p-3 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:border-blue-500 text-[13.5px]"
+              placeholder="Write detailed overview or press Enter between lines to auto-format as points..."
+            />
+          </div>
         </div>
 
         {/* Search Keywords / Aliases Input */}

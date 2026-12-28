@@ -1600,10 +1600,53 @@ export function ProductDetailPage({ product, onBack, onNavigateCart, allProducts
                   {openAccordion === 'description' ? <FiChevronUp className="w-4 h-4 text-slate-400" /> : <FiChevronDown className="w-4 h-4 text-slate-400" />}
                 </button>
                 {openAccordion === 'description' && (
-                  <div className="p-4 pt-0 text-slate-600 leading-relaxed text-[13.5px]">
-                    <p className="font-medium">
-                      {product.description || product.summary || 'High-quality custom print product crafted with premium finishing and offset litho precision.'}
-                    </p>
+                  <div className="p-4 pt-0 text-slate-600 leading-relaxed text-[13.5px] space-y-2.5">
+                    {(() => {
+                      const explicitPts = Array.isArray(product.descriptionPoints)
+                        ? product.descriptionPoints.map((p) => String(p || '').trim()).filter(Boolean)
+                        : [];
+                      const rawDesc = String(product.description || product.summary || '').trim();
+                      const descLines = rawDesc
+                        ? rawDesc.split(/\r?\n/).map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean)
+                        : [];
+
+                      if (explicitPts.length > 0) {
+                        return (
+                          <>
+                            {rawDesc && (
+                              <p className="font-medium text-slate-700 m-0 whitespace-pre-line">{rawDesc}</p>
+                            )}
+                            <ul className="space-y-1.5 list-none p-0 m-0">
+                              {explicitPts.map((pt, idx) => (
+                                <li key={idx} className="flex items-start gap-2.5">
+                                  <span className="w-2 h-2 rounded-full bg-[#025afc] shrink-0 mt-1.5" />
+                                  <span className="font-medium text-slate-700">{pt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        );
+                      }
+
+                      if (descLines.length > 1) {
+                        return (
+                          <ul className="space-y-1.5 list-none p-0 m-0">
+                            {descLines.map((pt, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span className="w-2 h-2 rounded-full bg-[#025afc] shrink-0 mt-1.5" />
+                                <span className="font-medium text-slate-700">{pt}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        );
+                      }
+
+                      return (
+                        <p className="font-medium m-0">
+                          {rawDesc || 'High-quality custom print product crafted with premium finishing and offset litho precision.'}
+                        </p>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

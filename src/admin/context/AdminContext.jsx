@@ -26,13 +26,16 @@ import {
   subscribeToSocialMediaServices,
   saveSocialMediaServiceToFirestore,
   deleteSocialMediaServiceFromFirestore,
+  subscribeToSocialMediaCategories,
+  saveSocialMediaCategoriesToFirestore,
   subscribeToTemplates,
   saveTemplateToFirestore,
   deleteTemplateFromFirestore,
   DEFAULT_HOMEPAGE_SETTINGS,
   DEFAULT_CATALOG_OPTIONS,
   DEFAULT_MEGAMENU_CATEGORIES,
-  DEFAULT_CATALOG_CATEGORIES
+  DEFAULT_CATALOG_CATEGORIES,
+  DEFAULT_SOCIAL_CATEGORIES
 } from '../../services/firebase';
 
 const AdminContext = createContext();
@@ -77,6 +80,7 @@ export const AdminProvider = ({ children }) => {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [products, setProducts] = useState([]);
   const [socialMediaServices, setSocialMediaServices] = useState([]);
+  const [socialMediaCategories, setSocialMediaCategories] = useState(DEFAULT_SOCIAL_CATEGORIES);
   const [templates, setTemplates] = useState([]);
   const [designRequests, setDesignRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -211,6 +215,12 @@ export const AdminProvider = ({ children }) => {
       setSocialMediaServices(servicesList || []);
     });
 
+    const unsubscribeSocialCats = subscribeToSocialMediaCategories((catsList) => {
+      if (catsList && catsList.length > 0) {
+        setSocialMediaCategories(catsList);
+      }
+    });
+
     const unsubscribeTemplates = subscribeToTemplates((tplList) => {
       setTemplates(tplList || []);
     });
@@ -224,6 +234,7 @@ export const AdminProvider = ({ children }) => {
       unsubscribeMegamenu();
       unsubscribeCatalogCats();
       unsubscribeSocialServices();
+      unsubscribeSocialCats();
       unsubscribeTemplates();
     };
   }, []);
@@ -250,6 +261,12 @@ export const AdminProvider = ({ children }) => {
   const updateCatalogCategories = async (newCatalogCats) => {
     setCatalogCategories(newCatalogCats);
     await saveCatalogCategoriesToFirestore(newCatalogCats);
+  };
+
+  // Update Social Media Categories & Subcategories (Syncs to Firestore)
+  const updateSocialMediaCategories = async (newSocialCats) => {
+    setSocialMediaCategories(newSocialCats);
+    await saveSocialMediaCategoriesToFirestore(newSocialCats);
   };
 
   // Add Custom Catalog Option to a category (e.g. paperStock, finishes, etc.)
@@ -400,6 +417,8 @@ export const AdminProvider = ({ children }) => {
       socialMediaServices,
       saveSocialMediaService,
       removeSocialMediaService,
+      socialMediaCategories,
+      updateSocialMediaCategories,
       templates,
       saveTemplate,
       removeTemplate,
