@@ -198,14 +198,17 @@ export function Hero({ setCurrentPage }) {
       </h1>
 
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onClick={() => activeSlide?.linkUrl && handleBannerClick(activeSlide.linkUrl)}
-          className={`relative w-full h-[200px] sm:h-[300px] md:h-[360px] lg:h-[400px] max-h-[400px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-md group select-none ${
+          className={`relative w-full h-[200px] sm:h-[300px] md:h-[360px] lg:h-[500px] max-h-[500px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-md hover:shadow-xl transition-shadow duration-300 group select-none ${
             activeSlide?.linkUrl ? 'cursor-pointer' : ''
           }`}
         >
@@ -225,7 +228,7 @@ export function Hero({ setCurrentPage }) {
                   setFailedImages((prev) => ({ ...prev, [`m_${activeSlide?.id}`]: true }))
                 }
                 alt={activeSlide?.title || 'VisualBlink Banner'}
-                className="sm:hidden w-full h-full object-cover object-center"
+                className="sm:hidden w-full h-full object-contain object-center"
               />
 
               {/* Tablet & Desktop Banner View */}
@@ -235,7 +238,7 @@ export function Hero({ setCurrentPage }) {
                   setFailedImages((prev) => ({ ...prev, [`d_${activeSlide?.id}`]: true }))
                 }
                 alt={activeSlide?.title || 'VisualBlink Banner'}
-                className="hidden sm:block w-full h-full object-cover object-center group-hover:scale-[1.01] transition-transform duration-500"
+                className="hidden sm:block w-full h-full object-contain object-center group-hover:scale-[1.01] transition-transform duration-500"
               />
 
               {/* Optional Corner Badge (only displayed if configured by Admin) */}
@@ -289,7 +292,7 @@ export function Hero({ setCurrentPage }) {
               </div>
             </>
           )}
-        </div>
+        </motion.div>
       </div>
     </section>
   )

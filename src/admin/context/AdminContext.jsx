@@ -28,6 +28,10 @@ import {
   deleteSocialMediaServiceFromFirestore,
   subscribeToSocialMediaCategories,
   saveSocialMediaCategoriesToFirestore,
+  subscribeToSocialServiceOptions,
+  saveSocialServiceOptionsToFirestore,
+  subscribeToGrowthPlansConfig,
+  saveGrowthPlansConfigToFirestore,
   subscribeToTemplates,
   saveTemplateToFirestore,
   deleteTemplateFromFirestore,
@@ -35,7 +39,9 @@ import {
   DEFAULT_CATALOG_OPTIONS,
   DEFAULT_MEGAMENU_CATEGORIES,
   DEFAULT_CATALOG_CATEGORIES,
-  DEFAULT_SOCIAL_CATEGORIES
+  DEFAULT_SOCIAL_CATEGORIES,
+  DEFAULT_SOCIAL_SERVICE_OPTIONS,
+  DEFAULT_GROWTH_PLANS_CONFIG
 } from '../../services/firebase';
 
 const AdminContext = createContext();
@@ -81,6 +87,8 @@ export const AdminProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [socialMediaServices, setSocialMediaServices] = useState([]);
   const [socialMediaCategories, setSocialMediaCategories] = useState(DEFAULT_SOCIAL_CATEGORIES);
+  const [socialServiceOptions, setSocialServiceOptions] = useState(DEFAULT_SOCIAL_SERVICE_OPTIONS);
+  const [growthPlansConfig, setGrowthPlansConfig] = useState(DEFAULT_GROWTH_PLANS_CONFIG);
   const [templates, setTemplates] = useState([]);
   const [designRequests, setDesignRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -221,6 +229,18 @@ export const AdminProvider = ({ children }) => {
       }
     });
 
+    const unsubscribeSocialOpts = subscribeToSocialServiceOptions((opts) => {
+      if (opts) {
+        setSocialServiceOptions(opts);
+      }
+    });
+
+    const unsubscribeGrowthPlans = subscribeToGrowthPlansConfig((cfg) => {
+      if (cfg) {
+        setGrowthPlansConfig(cfg);
+      }
+    });
+
     const unsubscribeTemplates = subscribeToTemplates((tplList) => {
       setTemplates(tplList || []);
     });
@@ -235,6 +255,8 @@ export const AdminProvider = ({ children }) => {
       unsubscribeCatalogCats();
       unsubscribeSocialServices();
       unsubscribeSocialCats();
+      unsubscribeSocialOpts();
+      unsubscribeGrowthPlans();
       unsubscribeTemplates();
     };
   }, []);
@@ -267,6 +289,18 @@ export const AdminProvider = ({ children }) => {
   const updateSocialMediaCategories = async (newSocialCats) => {
     setSocialMediaCategories(newSocialCats);
     await saveSocialMediaCategoriesToFirestore(newSocialCats);
+  };
+
+  // Update Social Media Service Dropdown Options (Service Types & Platforms)
+  const updateSocialServiceOptions = async (newOptions) => {
+    setSocialServiceOptions(newOptions);
+    await saveSocialServiceOptionsToFirestore(newOptions);
+  };
+
+  // Update Growth Studio Plans Config (Syncs to Firestore)
+  const updateGrowthPlansConfig = async (newConfig) => {
+    setGrowthPlansConfig(newConfig);
+    await saveGrowthPlansConfigToFirestore(newConfig);
   };
 
   // Add Custom Catalog Option to a category (e.g. paperStock, finishes, etc.)
@@ -419,6 +453,10 @@ export const AdminProvider = ({ children }) => {
       removeSocialMediaService,
       socialMediaCategories,
       updateSocialMediaCategories,
+      socialServiceOptions,
+      updateSocialServiceOptions,
+      growthPlansConfig,
+      updateGrowthPlansConfig,
       templates,
       saveTemplate,
       removeTemplate,

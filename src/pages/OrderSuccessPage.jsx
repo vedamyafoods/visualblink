@@ -56,8 +56,7 @@ export function OrderSuccessPage({ setCurrentPage, onNavigateHome, onNavigateOrd
   const shippingFee = order?.shippingFee ?? pricing.shippingFee ?? 0;
   const expressFee = isExpress ? (pricing.expressFee || 299) : 0;
   const taxableAmount = pricing.taxableAmount || subtotal;
-  const totalGst = pricing.totalGst || 0;
-  const gstRate = pricing.gstRate || 18;
+  const totalGst = 0;
 
   // Payments & Ledger
   const payment = order?.payment || {};
@@ -245,15 +244,15 @@ export function OrderSuccessPage({ setCurrentPage, onNavigateHome, onNavigateOrd
             </div>
           )}
 
-          {/* GST Breakdown Table */}
+          {/* Price Breakdown & Inclusive Taxes Pill */}
           <div className="bg-[#FAFBFD] p-4 rounded-2xl border border-slate-200/80 space-y-2 text-[13px] text-slate-600">
             <div className="flex justify-between">
-              <span>Taxable Value of Goods & Logistics</span>
+              <span>Order Subtotal</span>
               <span className="font-semibold text-slate-800">₹{taxableAmount.toLocaleString()}</span>
             </div>
-            <div className="flex justify-between text-slate-800 font-bold pt-2 border-t border-slate-200">
-              <span>Total GST (18%)</span>
-              <span>₹{totalGst.toLocaleString()}</span>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between text-[12px] font-bold text-emerald-700">
+              <span>Taxes</span>
+              <span className="uppercase tracking-wide text-[11px]">Inclusive of all taxes</span>
             </div>
           </div>
 

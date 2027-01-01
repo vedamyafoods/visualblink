@@ -19,12 +19,15 @@ import {
   Grid,
   Layers,
   FolderPlus,
-  X
+  X,
+  ListChecks,
+  MessageCircle,
+  Package
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
 import { CloudinaryMediaPickerModal } from '../cloudinary/CloudinaryMediaPickerModal';
-import { DEFAULT_SOCIAL_CATEGORIES } from '../../../services/firebase';
+import { DEFAULT_SOCIAL_CATEGORIES, DEFAULT_SOCIAL_SERVICE_OPTIONS } from '../../../services/firebase';
 
 const createSlug = (str) =>
   (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -128,20 +131,115 @@ const EMPTY_FORM = {
   platforms: ['Instagram'],
   designType: 'Post Design',
   price: 299,
+  pricePrefix: 'Starting at',
+  priceUnitLabel: '',
   discount: 0,
   discountType: 'percent', // 'percent' | 'flat'
   deliveryTime: '24-48 Hours',
   revisions: '2 Revisions Included',
-  deliverables: 'High-Res PNG/JPG + Print/Web Ready Formats',
+  deliverables: 'High-Res PNG/JPG/MP4 Digital Formats',
   socialCategory: '',
   socialSubcategory: '',
   summary: '',
   description: '',
+  highlights: [],
+  serviceTiers: [],
+  serviceAddons: [],
+  whatsAppCtaLabel: 'Connect on WhatsApp',
   images: [],
   image: '',
   featured: false,
   active: true
 };
+
+const PACKAGE_PRESETS = {
+  video: {
+    label: 'Video / Reel Editing',
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'for 10 sec video',
+    serviceTiers: [
+      { id: 'tier_10s', label: '10 Sec Basic Reel', price: 299, unitLabel: 'for 10 sec video', note: 'Cuts, music sync & basic captions' },
+      { id: 'tier_30s', label: '30 Sec Motion Reel', price: 599, unitLabel: 'for 30 sec video', note: 'Dynamic transitions, SFX & color grade' },
+      { id: 'tier_60s', label: '60 Sec Pro Edit', price: 999, unitLabel: 'for 60 sec video', note: 'Storytelling, motion graphics & hook' }
+    ],
+    serviceAddons: [
+      { id: 'addon_vo', label: 'AI / Studio Voiceover', price: 200 },
+      { id: 'addon_script', label: 'Script & Hook Writing', price: 150 },
+      { id: 'addon_thumb', label: 'Custom Reel Cover / Thumbnail', price: 99 }
+    ],
+    highlights: [
+      'Full HD 1080×1920 Vertical 9:16 Export',
+      'Trending BGM & Beat-Synced Cuts',
+      'Bold Dynamic Captions & Color Grading'
+    ]
+  },
+  design: {
+    label: 'Social Media Design',
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per post',
+    serviceTiers: [
+      { id: 'tier_single', label: 'Single Static Post', price: 299, unitLabel: 'per post', note: '1080×1080 / 1080×1350 creative' },
+      { id: 'tier_carousel', label: '5-Slide Carousel', price: 799, unitLabel: 'for 5 slides', note: 'Swipeable storytelling slides' },
+      { id: 'tier_pack10', label: '10 Posts Brand Pack', price: 1999, unitLabel: 'for 10 posts', note: 'Unified brand templates & creatives' }
+    ],
+    serviceAddons: [
+      { id: 'addon_src', label: 'Editable Source File (PSD / CDR)', price: 249 },
+      { id: 'addon_fast', label: 'Express 6-Hour Delivery', price: 149 }
+    ],
+    highlights: [
+      'Custom Brand Colors & Typography',
+      'Instagram, Facebook & WhatsApp Ready Ratios',
+      'High-Resolution PNG & Web-Optimized Formats'
+    ]
+  },
+  marketing: {
+    label: 'Monthly Social Media',
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per month',
+    serviceTiers: [
+      { id: 'tier_starter', label: 'Starter Pack (8 Posts + 2 Reels)', price: 3999, unitLabel: 'per month', note: 'Account handling + festival posts' },
+      { id: 'tier_growth', label: 'Growth Pack (12 Posts + 4 Reels)', price: 6999, unitLabel: 'per month', note: 'Captions, hashtags & stories included' },
+      { id: 'tier_pro', label: 'Pro Growth (Daily Posts + Ads)', price: 11999, unitLabel: 'per month', note: 'Dedicated manager + ad setup' }
+    ],
+    serviceAddons: [
+      { id: 'addon_meta', label: 'Meta Paid Ad Setup', price: 1000 },
+      { id: 'addon_shoot', label: 'Promo Video Motion Teaser', price: 799 }
+    ],
+    highlights: [
+      'Monthly Content Calendar & Strategy',
+      'Branded Festival & Offer Creatives',
+      'Caption Copywriting & Hashtag Research'
+    ]
+  },
+  ads_web: {
+    label: 'Meta Ads / Google / Web',
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per setup',
+    serviceTiers: [
+      { id: 'tier_setup', label: 'Single Campaign / Basic Setup', price: 999, unitLabel: 'one-time setup', note: 'Audience targeting & launch setup' },
+      { id: 'tier_monthly', label: 'Monthly Lead Gen Management', price: 2999, unitLabel: 'per month', note: 'Weekly optimization & creative tweaks' }
+    ],
+    serviceAddons: [
+      { id: 'addon_pixel', label: 'Pixel & Conversion Tracking Setup', price: 499 },
+      { id: 'addon_creatives', label: '2 Ad Creative Posters Included', price: 499 }
+    ],
+    highlights: [
+      'Local & Pan-India Audience Targeting Setup',
+      'WhatsApp Lead Form & Call Objective Integration',
+      'Transparent Ad Spend (Paid Directly to Meta/Google)'
+    ]
+  }
+};
+
+const UNIT_LABEL_SUGGESTIONS = [
+  'for 10 sec video',
+  'per reel',
+  'per post',
+  'per month',
+  'per campaign',
+  'one-time setup',
+  'starting package'
+];
 
 const QUICK_TEMPLATES = [
   {
@@ -149,56 +247,95 @@ const QUICK_TEMPLATES = [
     platform: 'Instagram',
     platforms: ['Instagram'],
     designType: 'Post Design',
-    price: 399,
-    discount: 25,
+    price: 299,
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per post',
+    discount: 0,
     discountType: 'percent',
     deliveryTime: '24-48 Hours',
     revisions: '2 Revisions Included',
-    summary: 'Engaging & branded post design tailored for Instagram.',
-    description: 'Custom branded Instagram post creative designed in 1080×1080 or 1080×1350 portrait size with brand colors, typography, and call-to-action.',
-    categoryKey: 'social-media-design'
+    summary: 'Engaging & branded post design tailored for Instagram & Facebook.',
+    description: 'Custom branded social media post creative designed in high-res square or portrait format with brand colors, typography, and call-to-action.',
+    highlights: PACKAGE_PRESETS.design.highlights,
+    serviceTiers: PACKAGE_PRESETS.design.serviceTiers,
+    serviceAddons: PACKAGE_PRESETS.design.serviceAddons,
+    categoryKey: 'designing-social-media-design'
   },
   {
     title: 'Carousel Design - 5 Slides',
     platform: 'Instagram',
     platforms: ['Instagram', 'LinkedIn'],
     designType: 'Carousel',
-    price: 999,
-    discount: 20,
+    price: 799,
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'for 5 slides',
+    discount: 0,
     discountType: 'percent',
     deliveryTime: '48 Hours',
     revisions: '3 Revisions Included',
     summary: 'Tell a complete story in a multi-slide swipeable carousel (5 slides).',
     description: 'High-converting 5-slide seamless carousel creative for product launches, educational tips, or brand storytelling.',
-    categoryKey: 'social-media-design'
+    highlights: PACKAGE_PRESETS.design.highlights,
+    serviceTiers: PACKAGE_PRESETS.design.serviceTiers,
+    serviceAddons: PACKAGE_PRESETS.design.serviceAddons,
+    categoryKey: 'designing-social-media-design'
   },
   {
     title: 'Monthly Social Media Marketing',
     platform: 'All Platforms',
     platforms: ['Instagram', 'Facebook', 'LinkedIn'],
     designType: 'Ad Campaign',
-    price: 4999,
-    discount: 20,
+    price: 3999,
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per month',
+    discount: 0,
     discountType: 'percent',
     deliveryTime: 'Monthly Plan',
     revisions: 'Unlimited Minor Edits',
     summary: 'Complete monthly social media posts, reels, captions & page growth.',
-    description: 'Includes 12 custom posts, 4 reels, hashtag strategy, festive creatives, and account scheduling across Instagram & Facebook.',
-    categoryKey: 'social-media-marketing'
+    description: 'Includes custom branded posts, engaging reels, hashtag strategy, festive creatives, and account scheduling across Instagram & Facebook.',
+    highlights: PACKAGE_PRESETS.marketing.highlights,
+    serviceTiers: PACKAGE_PRESETS.marketing.serviceTiers,
+    serviceAddons: PACKAGE_PRESETS.marketing.serviceAddons,
+    categoryKey: 'digital-social-media-marketing'
   },
   {
-    title: 'Instagram Reel Editing',
+    title: 'Video & Reel Editing',
     platform: 'Instagram',
     platforms: ['Instagram', 'YouTube'],
     designType: 'Reel / Video',
-    price: 699,
-    discount: 15,
+    price: 299,
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'for 10 sec video',
+    discount: 0,
     discountType: 'percent',
     deliveryTime: '24-48 Hours',
     revisions: '2 Revisions Included',
     summary: 'Dynamic short-form video editing with captions, transitions & trending audio.',
     description: 'Professional vertical 9:16 video editing with kinetic captions, color grading, sound effects, and hook optimization.',
-    categoryKey: 'reel-editing'
+    highlights: PACKAGE_PRESETS.video.highlights,
+    serviceTiers: PACKAGE_PRESETS.video.serviceTiers,
+    serviceAddons: PACKAGE_PRESETS.video.serviceAddons,
+    categoryKey: 'video-reel-editing'
+  },
+  {
+    title: 'Meta Ads Campaign Setup',
+    platform: 'Facebook',
+    platforms: ['Facebook', 'Instagram', 'WhatsApp'],
+    designType: 'Ad Campaign',
+    price: 999,
+    pricePrefix: 'Starting at',
+    priceUnitLabel: 'per campaign',
+    discount: 0,
+    discountType: 'percent',
+    deliveryTime: '24 Hours Setup',
+    revisions: 'Weekly Optimization',
+    summary: 'Targeted Instagram & Facebook lead generation campaigns built for real enquiries.',
+    description: 'Complete ad manager setup, local/city audience targeting, WhatsApp direct lead integration, and creative guidance.',
+    highlights: PACKAGE_PRESETS.ads_web.highlights,
+    serviceTiers: PACKAGE_PRESETS.ads_web.serviceTiers,
+    serviceAddons: PACKAGE_PRESETS.ads_web.serviceAddons,
+    categoryKey: 'digital-meta-ads'
   }
 ];
 
@@ -208,7 +345,10 @@ export const SocialMediaServicesManager = () => {
     saveSocialMediaService,
     removeSocialMediaService,
     socialMediaCategories = [],
-    updateSocialMediaCategories
+    updateSocialMediaCategories,
+    socialServiceOptions = DEFAULT_SOCIAL_SERVICE_OPTIONS,
+    updateSocialServiceOptions,
+    megamenuCategories = []
   } = useAdmin();
 
   const [activeSectionTab, setActiveSectionTab] = useState('services'); // 'services' | 'categories'
@@ -223,22 +363,76 @@ export const SocialMediaServicesManager = () => {
   const [newImgUrl, setNewImgUrl] = useState('');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
-  // Quick Add Social Category / Subcategory inside Modal
+  // Quick Add Social Category / Subcategory / Type inside Modal
   const [showInlineCat, setShowInlineCat] = useState(false);
   const [inlineCatName, setInlineCatName] = useState('');
   const [showInlineSub, setShowInlineSub] = useState(false);
   const [inlineSubName, setInlineSubName] = useState('');
+  const [showInlineType, setShowInlineType] = useState(false);
+  const [inlineTypeName, setInlineTypeName] = useState('');
 
-  // Tab 2: Social Categories & Subcategories Master State
+  // Dynamic Dropdown Options (100% Admin Configurable)
+  const serviceTypesList = (socialServiceOptions?.serviceTypes && socialServiceOptions.serviceTypes.length > 0)
+    ? socialServiceOptions.serviceTypes
+    : DESIGN_TYPES;
+  const platformsList = (socialServiceOptions?.platforms && socialServiceOptions.platforms.length > 0)
+    ? socialServiceOptions.platforms
+    : PLATFORMS;
+
+  // Dynamic Header Menu Placements synced from live Admin Megamenu + fallback defaults
+  const placementOptions = React.useMemo(() => {
+    const map = new Map();
+    SERVICE_CATEGORIES.forEach((sc) => map.set(sc.key, sc));
+    (megamenuCategories || []).forEach((menu) => {
+      const mId = menu.id || createSlug(menu.title);
+      if (menu.navSlot === 'highlight' || (menu.title || '').toLowerCase().includes('social') || (menu.title || '').toLowerCase().includes('digital')) {
+        const key = `header-${mId}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            label: `${menu.title} (Highlighted Header Menu)`,
+            menuId: mId,
+            menuTitle: menu.title,
+            submenuId: mId,
+            submenuTitle: menu.title
+          });
+        }
+      }
+      (menu.items || []).forEach((sub) => {
+        const sId = sub.id || createSlug(sub.name);
+        const key = `${mId}-${sId}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            label: `${menu.title} → ${sub.name}`,
+            menuId: mId,
+            menuTitle: menu.title,
+            submenuId: sId,
+            submenuTitle: sub.name
+          });
+        }
+      });
+    });
+    return Array.from(map.values());
+  }, [megamenuCategories]);
+
+  // Tab 2: Social Categories, Subcategories & Dropdown Options Master State
   const [catSearch, setCatSearch] = useState('');
   const [showAddCatModal, setShowAddCatModal] = useState(false);
   const [newSocialCatTitle, setNewSocialCatTitle] = useState('');
+  const [editingCatId, setEditingCatId] = useState(null);
+  const [editingCatTitle, setEditingCatTitle] = useState('');
+  const [editingSubRef, setEditingSubRef] = useState(null); // { catId, idx }
+  const [editingSubName, setEditingSubName] = useState('');
+  const [newServiceTypeInput, setNewServiceTypeInput] = useState('');
+  const [newPlatformInput, setNewPlatformInput] = useState('');
   const [showAddSubModal, setShowAddSubModal] = useState(false);
   const [targetParentCatId, setTargetParentCatId] = useState('');
   const [modalSubName, setModalSubName] = useState('');
   const [activeCardSubInput, setActiveCardSubInput] = useState(null);
   const [cardSubName, setCardSubName] = useState('');
   const [catToast, setCatToast] = useState('');
+  const [newHighlightText, setNewHighlightText] = useState('');
 
   const effectiveSocialCategories = socialMediaCategories && socialMediaCategories.length > 0
     ? socialMediaCategories
@@ -275,13 +469,14 @@ export const SocialMediaServicesManager = () => {
     });
     setShowInlineCat(false);
     setShowInlineSub(false);
+    setShowInlineType(false);
     setIsModalOpen(true);
   };
 
   const openEditModal = (srv) => {
-    const matchedCat = SERVICE_CATEGORIES.find(
+    const matchedCat = placementOptions.find(
       (c) => c.key === srv.categoryKey || (c.menuId === srv.navigationMenuId && c.submenuId === srv.navigationSubmenuId) || c.submenuId === srv.navigationSubmenuId
-    ) || SERVICE_CATEGORIES[0];
+    ) || placementOptions[0];
 
     const imgs = Array.isArray(srv.images) && srv.images.length > 0
       ? srv.images
@@ -301,16 +496,23 @@ export const SocialMediaServicesManager = () => {
       platforms: Array.isArray(srv.platforms) && srv.platforms.length > 0
         ? srv.platforms
         : (srv.platform ? [srv.platform] : ['Instagram']),
+      pricePrefix: srv.pricePrefix || 'Starting at',
+      priceUnitLabel: srv.priceUnitLabel || '',
+      highlights: Array.isArray(srv.highlights) ? srv.highlights : [],
+      serviceTiers: Array.isArray(srv.serviceTiers) ? srv.serviceTiers : [],
+      serviceAddons: Array.isArray(srv.serviceAddons) ? srv.serviceAddons : [],
+      whatsAppCtaLabel: srv.whatsAppCtaLabel || 'Connect on WhatsApp',
       images: imgs,
       image: imgs[0] || srv.image || ''
     });
     setShowInlineCat(false);
     setShowInlineSub(false);
+    setShowInlineType(false);
     setIsModalOpen(true);
   };
 
   const handleCategoryChange = (selectedKey) => {
-    const found = SERVICE_CATEGORIES.find((c) => c.key === selectedKey || c.submenuId === selectedKey) || SERVICE_CATEGORIES[0];
+    const found = placementOptions.find((c) => c.key === selectedKey || c.submenuId === selectedKey) || placementOptions[0];
     setFormData((prev) => ({
       ...prev,
       categoryKey: found.key,
@@ -322,7 +524,7 @@ export const SocialMediaServicesManager = () => {
   };
 
   const applyTemplate = (tpl) => {
-    const matchedCat = SERVICE_CATEGORIES.find((c) => c.key === tpl.categoryKey || c.submenuId === tpl.categoryKey) || SERVICE_CATEGORIES[0];
+    const matchedCat = placementOptions.find((c) => c.key === tpl.categoryKey || c.submenuId === tpl.categoryKey) || placementOptions[0];
     setFormData((prev) => ({
       ...prev,
       ...tpl,
@@ -413,6 +615,26 @@ export const SocialMediaServicesManager = () => {
       const cleanImages = (formData.images || []).filter(Boolean);
       const chosenSocialCat = (formData.socialCategory || '').trim() || formData.navigationMenuTitle || 'Social Media Marketing';
       const chosenSocialSub = (formData.socialSubcategory || '').trim() || formData.navigationSubmenuTitle || formData.designType || '';
+      const cleanTiers = (formData.serviceTiers || [])
+        .filter((t) => t && (t.label || '').trim())
+        .map((t, idx) => ({
+          id: t.id || `tier_${Date.now()}_${idx}`,
+          label: (t.label || '').trim(),
+          price: Math.max(0, Number(t.price) || 0),
+          unitLabel: (t.unitLabel || '').trim(),
+          note: (t.note || '').trim()
+        }));
+      const cleanAddons = (formData.serviceAddons || [])
+        .filter((a) => a && (a.label || '').trim())
+        .map((a, idx) => ({
+          id: a.id || `addon_${Date.now()}_${idx}`,
+          label: (a.label || '').trim(),
+          price: Math.max(0, Number(a.price) || 0)
+        }));
+      const cleanHighlights = (formData.highlights || [])
+        .map((h) => String(h || '').trim())
+        .filter(Boolean);
+
       const payload = {
         ...formData,
         title: formData.title.trim(),
@@ -422,6 +644,12 @@ export const SocialMediaServicesManager = () => {
         socialSubcategory: chosenSocialSub,
         category: chosenSocialCat,
         subcategory: chosenSocialSub,
+        pricePrefix: (formData.pricePrefix || 'Starting at').trim(),
+        priceUnitLabel: (formData.priceUnitLabel || '').trim(),
+        serviceTiers: cleanTiers,
+        serviceAddons: cleanAddons,
+        highlights: cleanHighlights,
+        whatsAppCtaLabel: (formData.whatsAppCtaLabel || 'Connect on WhatsApp').trim(),
         images: cleanImages,
         image: cleanImages[0] || formData.image || '',
         platform: formData.platforms?.[0] || formData.platform || 'Instagram'
@@ -485,7 +713,7 @@ export const SocialMediaServicesManager = () => {
             onClick={() => setActiveSectionTab('categories')}
             className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-[13px] flex items-center gap-2 border border-white/25 transition cursor-pointer"
           >
-            <Grid className="w-4 h-4" /> Manage Categories ({effectiveSocialCategories.length})
+            <Grid className="w-4 h-4" /> Categories &amp; Dropdowns ({effectiveSocialCategories.length})
           </button>
 
           <button
@@ -604,22 +832,71 @@ export const SocialMediaServicesManager = () => {
                 return (
                   <div key={cat.id || cat.title} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
                     <div className="p-4 bg-purple-50/60 border-b border-purple-100 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="font-bold text-sm text-slate-900 truncate m-0">{cat.title}</h3>
-                        <span className="text-[11px] font-semibold text-purple-700">{subs.length} subcategories</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (window.confirm(`Delete Social Media Category "${cat.title}"?`)) {
-                            await updateSocialMediaCategories(effectiveSocialCategories.filter((c) => c.id !== cat.id));
-                            triggerCatToast(`Deleted "${cat.title}".`);
-                          }
-                        }}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border-none bg-transparent cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {editingCatId === cat.id ? (
+                        <div className="flex items-center gap-1.5 flex-1">
+                          <input
+                            type="text"
+                            value={editingCatTitle}
+                            onChange={(e) => setEditingCatTitle(e.target.value)}
+                            className="flex-1 p-1.5 rounded-lg border border-purple-400 bg-white text-xs font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextName = editingCatTitle.trim();
+                              if (!nextName) return;
+                              const next = effectiveSocialCategories.map((c) =>
+                                c.id === cat.id ? { ...c, title: nextName } : c
+                              );
+                              await updateSocialMediaCategories(next);
+                              setEditingCatId(null);
+                              triggerCatToast(`Renamed category to "${nextName}".`);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-purple-600 text-white text-[11px] font-bold border-none cursor-pointer"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingCatId(null)}
+                            className="px-2 py-1.5 rounded-lg bg-slate-200 text-slate-600 text-[11px] font-bold border-none cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-sm text-slate-900 truncate m-0">{cat.title}</h3>
+                            <span className="text-[11px] font-semibold text-purple-700">{subs.length} subcategories</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCatId(cat.id);
+                                setEditingCatTitle(cat.title);
+                              }}
+                              title="Rename Category"
+                              className="p-1.5 text-slate-500 hover:text-purple-700 hover:bg-purple-100 rounded-lg border-none bg-transparent cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (window.confirm(`Delete Social Media Category "${cat.title}"?`)) {
+                                  await updateSocialMediaCategories(effectiveSocialCategories.filter((c) => c.id !== cat.id));
+                                  triggerCatToast(`Deleted "${cat.title}".`);
+                                }
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border-none bg-transparent cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="p-4 space-y-2 flex-1">
@@ -683,21 +960,69 @@ export const SocialMediaServicesManager = () => {
                           </div>
                         ) : (
                           subs.map((sub, idx) => (
-                            <div key={sub.id || idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                              <span className="text-xs font-bold text-slate-800 truncate">{sub.name}</span>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const next = effectiveSocialCategories.map((c) =>
-                                    c.id === cat.id ? { ...c, items: (c.items || []).filter((_, i) => i !== idx) } : c
-                                  );
-                                  await updateSocialMediaCategories(next);
-                                  triggerCatToast(`Removed "${sub.name}".`);
-                                }}
-                                className="p-1 text-slate-400 hover:text-rose-600 border-none bg-transparent cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                            <div key={sub.id || idx} className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                              {editingSubRef?.catId === cat.id && editingSubRef?.idx === idx ? (
+                                <div className="flex items-center gap-1 flex-1">
+                                  <input
+                                    type="text"
+                                    value={editingSubName}
+                                    onChange={(e) => setEditingSubName(e.target.value)}
+                                    className="flex-1 p-1 rounded-lg border border-purple-400 bg-white text-xs font-bold"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const nextSub = editingSubName.trim();
+                                      if (!nextSub) return;
+                                      const next = effectiveSocialCategories.map((c) => {
+                                        if (c.id !== cat.id) return c;
+                                        return {
+                                          ...c,
+                                          items: (c.items || []).map((item, sI) =>
+                                            sI === idx ? { ...item, name: nextSub, search: nextSub } : item
+                                          )
+                                        };
+                                      });
+                                      await updateSocialMediaCategories(next);
+                                      setEditingSubRef(null);
+                                      triggerCatToast(`Renamed subcategory to "${nextSub}".`);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-bold border-none cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <span className="text-xs font-bold text-slate-800 truncate">{sub.name}</span>
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingSubRef({ catId: cat.id, idx });
+                                        setEditingSubName(sub.name);
+                                      }}
+                                      title="Rename Subcategory"
+                                      className="p-1 text-slate-400 hover:text-purple-700 border-none bg-transparent cursor-pointer"
+                                    >
+                                      <Edit3 className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const next = effectiveSocialCategories.map((c) =>
+                                          c.id === cat.id ? { ...c, items: (c.items || []).filter((_, i) => i !== idx) } : c
+                                        );
+                                        await updateSocialMediaCategories(next);
+                                        triggerCatToast(`Removed "${sub.name}".`);
+                                      }}
+                                      className="p-1 text-slate-400 hover:text-rose-600 border-none bg-transparent cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           ))
                         )}
@@ -706,6 +1031,123 @@ export const SocialMediaServicesManager = () => {
                   </div>
                 );
               })}
+          </div>
+
+          {/* Configurable Design Types & Target Platforms Card */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Design / Service Types Manager */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900 m-0">Design / Service Types Dropdown</h4>
+                  <p className="text-[11px] text-slate-500 m-0">Controls options inside Edit Service → Design / Service Type</p>
+                </div>
+                <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                  {serviceTypesList.length}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newServiceTypeInput}
+                  onChange={(e) => setNewServiceTypeInput(e.target.value)}
+                  placeholder="e.g. YouTube Editing / Motion Poster..."
+                  className="flex-1 p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:outline-none focus:border-purple-500"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const val = newServiceTypeInput.trim();
+                    if (!val || serviceTypesList.includes(val)) return;
+                    await updateSocialServiceOptions({
+                      serviceTypes: [...serviceTypesList, val],
+                      platforms: platformsList
+                    });
+                    setNewServiceTypeInput('');
+                    triggerCatToast(`Added Service Type "${val}".`);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold border-none cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {serviceTypesList.map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
+                    <span>{t}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = serviceTypesList.filter((x) => x !== t);
+                        if (next.length === 0) return;
+                        await updateSocialServiceOptions({ serviceTypes: next, platforms: platformsList });
+                        triggerCatToast(`Removed Service Type "${t}".`);
+                      }}
+                      className="text-slate-400 hover:text-rose-600 bg-transparent border-none p-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Target Platforms Manager */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900 m-0">Target Platforms Options</h4>
+                  <p className="text-[11px] text-slate-500 m-0">Controls platform tags selectable on every service</p>
+                </div>
+                <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                  {platformsList.length}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newPlatformInput}
+                  onChange={(e) => setNewPlatformInput(e.target.value)}
+                  placeholder="e.g. Pinterest / Moj / Shopify..."
+                  className="flex-1 p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:outline-none focus:border-purple-500"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const val = newPlatformInput.trim();
+                    if (!val || platformsList.includes(val)) return;
+                    await updateSocialServiceOptions({
+                      serviceTypes: serviceTypesList,
+                      platforms: [...platformsList, val]
+                    });
+                    setNewPlatformInput('');
+                    triggerCatToast(`Added Platform "${val}".`);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold border-none cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {platformsList.map((p) => (
+                  <span key={p} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
+                    <span>{p}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = platformsList.filter((x) => x !== p);
+                        if (next.length === 0) return;
+                        await updateSocialServiceOptions({ serviceTypes: serviceTypesList, platforms: next });
+                        triggerCatToast(`Removed Platform "${p}".`);
+                      }}
+                      className="text-slate-400 hover:text-rose-600 bg-transparent border-none p-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       ) : (
@@ -751,7 +1193,7 @@ export const SocialMediaServicesManager = () => {
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
-          {['All', ...PLATFORMS].map((plat) => (
+          {['All', ...platformsList].map((plat) => (
             <button
               key={plat}
               type="button"
@@ -786,7 +1228,7 @@ export const SocialMediaServicesManager = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
           {filteredServices.map((srv) => {
             const imgSrc = srv.images?.[0] || srv.image;
             const origPrice = Number(srv.price || 0);
@@ -846,15 +1288,23 @@ export const SocialMediaServicesManager = () => {
                     </p>
 
                     <div className="pt-1 flex items-baseline justify-between gap-2">
-                      <div className="flex items-baseline gap-2">
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                          {srv.pricePrefix || 'Starting at'}
+                        </span>
                         <span className="text-lg font-bold text-[#025afc]">₹{finalP.toLocaleString()}</span>
                         {hasDiscount && (
                           <span className="text-xs font-semibold text-slate-400 line-through">
                             ₹{origPrice.toLocaleString()}
                           </span>
                         )}
+                        {srv.priceUnitLabel && (
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {srv.priceUnitLabel}
+                          </span>
+                        )}
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                      <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 shrink-0">
                         <Clock className="w-3 h-3" /> {srv.deliveryTime || '24-48 Hours'}
                       </span>
                     </div>
@@ -940,6 +1390,22 @@ export const SocialMediaServicesManager = () => {
             <div className="p-6 space-y-5 overflow-y-auto flex-1 custom-scrollbar bg-slate-50/40">
               {/* Row 1: Service Name & Category */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-purple-50/70 border border-purple-100 rounded-xl px-3.5 py-2 text-[11.5px]">
+                  <span className="font-semibold text-purple-900">
+                    Dropdown values below come directly from your <strong>Categories &amp; Dropdowns</strong> settings (Subcategories filter automatically by selected Category).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsModalOpen(false);
+                      setActiveSectionTab('categories');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold text-[10.5px] border-none cursor-pointer shrink-0"
+                  >
+                    Manage All Dropdowns →
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
                     <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
@@ -961,14 +1427,14 @@ export const SocialMediaServicesManager = () => {
 
                   <div>
                     <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                      Header Menu Placement *
+                      Header Menu Placement * (Synced with Nav Menus)
                     </label>
                     <select
                       value={formData.categoryKey}
                       onChange={(e) => handleCategoryChange(e.target.value)}
                       className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
                     >
-                      {SERVICE_CATEGORIES.map((c) => (
+                      {placementOptions.map((c) => (
                         <option key={c.key} value={c.key}>
                           {c.label}
                         </option>
@@ -977,18 +1443,58 @@ export const SocialMediaServicesManager = () => {
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                      Design / Service Type
-                    </label>
-                    <select
-                      value={formData.designType}
-                      onChange={(e) => setFormData({ ...formData, designType: e.target.value })}
-                      className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
-                    >
-                      {DESIGN_TYPES.map((dt) => (
-                        <option key={dt} value={dt}>{dt}</option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Design / Service Type
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineType(!showInlineType)}
+                        className="text-[10px] font-bold text-purple-600 hover:text-purple-800 bg-purple-50 px-2 py-0.5 rounded-lg border-none cursor-pointer"
+                      >
+                        + Quick Add Type
+                      </button>
+                    </div>
+                    {showInlineType ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={inlineTypeName}
+                          onChange={(e) => setInlineTypeName(e.target.value)}
+                          placeholder="e.g. YouTube Shorts Edit"
+                          className="flex-1 p-2.5 rounded-xl border border-purple-400 text-xs font-bold bg-purple-50/40"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const val = inlineTypeName.trim();
+                            if (!val) return;
+                            if (!serviceTypesList.includes(val)) {
+                              await updateSocialServiceOptions({
+                                serviceTypes: [...serviceTypesList, val],
+                                platforms: platformsList
+                              });
+                            }
+                            setFormData({ ...formData, designType: val });
+                            setInlineTypeName('');
+                            setShowInlineType(false);
+                          }}
+                          className="px-3 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold border-none cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={formData.designType}
+                        onChange={(e) => setFormData({ ...formData, designType: e.target.value })}
+                        className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white focus:outline-none focus:border-purple-500 text-[13.5px]"
+                      >
+                        {serviceTypesList.map((dt) => (
+                          <option key={dt} value={dt}>{dt}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
 
                   {/* Dependent Social Media Category Selector */}
@@ -1125,7 +1631,7 @@ export const SocialMediaServicesManager = () => {
                     Target Social Platform(s)
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {PLATFORMS.map((plat) => {
+                    {platformsList.map((plat) => {
                       const selected = (formData.platforms || []).includes(plat);
                       return (
                         <button
@@ -1193,15 +1699,65 @@ export const SocialMediaServicesManager = () => {
 
                   <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col justify-center">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                      Final Website Price
+                      Final Website Price Display
                     </span>
-                    <div className="flex items-baseline gap-2 mt-0.5">
+                    <div className="flex items-baseline gap-1.5 flex-wrap mt-0.5">
+                      <span className="text-[10px] font-bold uppercase text-emerald-600">
+                        {formData.pricePrefix || 'Starting at'}
+                      </span>
                       <span className="text-xl font-bold text-emerald-700">₹{liveFinalPrice.toLocaleString()}</span>
+                      {formData.priceUnitLabel && (
+                        <span className="text-[11px] font-bold text-emerald-700">{formData.priceUnitLabel}</span>
+                      )}
                       {Number(formData.discount) > 0 && (
                         <span className="text-xs font-semibold text-slate-400 line-through">
                           ₹{Number(formData.price || 0).toLocaleString()}
                         </span>
                       )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Custom Starting Prefix & Scope Unit Label */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-slate-100">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                      Price Prefix Label
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.pricePrefix ?? 'Starting at'}
+                      onChange={(e) => setFormData({ ...formData, pricePrefix: e.target.value })}
+                      placeholder="e.g. Starting at"
+                      className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-purple-500 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                      Pricing Scope / Duration Note (Shown next to ₹Price)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.priceUnitLabel || ''}
+                      onChange={(e) => setFormData({ ...formData, priceUnitLabel: e.target.value })}
+                      placeholder="e.g. for 10 sec video / per post / per month"
+                      className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-purple-500 text-[13px]"
+                    />
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {UNIT_LABEL_SUGGESTIONS.map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, priceUnitLabel: u })}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition ${
+                            formData.priceUnitLabel === u
+                              ? 'bg-purple-600 text-white border-purple-600'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-purple-50'
+                          }`}
+                        >
+                          {u}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -1234,7 +1790,205 @@ export const SocialMediaServicesManager = () => {
                 </div>
               </div>
 
-              {/* Row 3: Description & Deliverables */}
+              {/* Row 2B: Custom Service Packages / Duration Tiers & Optional Add-ons */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-purple-700 flex items-center gap-1.5">
+                      <Package className="w-4 h-4" /> Custom Service Packages &amp; Extra Charges (Optional)
+                    </h4>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      Add duration plans (e.g. 10s / 30s / 60s Reel) or extra add-ons so clients see clear pricing inside the popup.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {Object.entries(PACKAGE_PRESETS).map(([pKey, preset]) => (
+                      <button
+                        key={pKey}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            pricePrefix: preset.pricePrefix,
+                            priceUnitLabel: preset.priceUnitLabel,
+                            price: preset.serviceTiers[0]?.price || prev.price,
+                            serviceTiers: preset.serviceTiers.map((t) => ({ ...t })),
+                            serviceAddons: preset.serviceAddons.map((a) => ({ ...a })),
+                            highlights: [...preset.highlights]
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-[10.5px] border border-purple-200 cursor-pointer transition"
+                      >
+                        ⚡ {preset.label} Preset
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Packages / Pricing Variations List */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                      Service Packages / Durations ({(formData.serviceTiers || []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          serviceTiers: [
+                            ...(prev.serviceTiers || []),
+                            { id: `tier_${Date.now()}`, label: '', price: Number(prev.price || 299), unitLabel: prev.priceUnitLabel || '', note: '' }
+                          ]
+                        }))
+                      }
+                      className="px-3 py-1 rounded-lg bg-[#07152F] text-white font-bold text-[11px] border-none cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Package Option
+                    </button>
+                  </div>
+
+                  {(formData.serviceTiers || []).length === 0 ? (
+                    <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-[11.5px] text-slate-500 font-medium text-center">
+                      No custom packages added yet. Base price will be shown — or click <strong>+ Add Package Option</strong> / a preset above.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {(formData.serviceTiers || []).map((tier, idx) => (
+                        <div key={tier.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 items-center">
+                          <input
+                            type="text"
+                            value={tier.label || ''}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceTiers || [])];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              setFormData({ ...formData, serviceTiers: next });
+                            }}
+                            placeholder="Package (e.g. 10 Sec Basic Reel)"
+                            className="sm:col-span-4 p-2 rounded-lg border border-slate-200 text-xs font-bold bg-white"
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={tier.price ?? 0}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceTiers || [])];
+                              next[idx] = { ...next[idx], price: Math.max(0, Number(e.target.value) || 0) };
+                              setFormData({ ...formData, serviceTiers: next });
+                            }}
+                            placeholder="₹ Price"
+                            className="sm:col-span-2 p-2 rounded-lg border border-slate-200 text-xs font-bold bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={tier.unitLabel || ''}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceTiers || [])];
+                              next[idx] = { ...next[idx], unitLabel: e.target.value };
+                              setFormData({ ...formData, serviceTiers: next });
+                            }}
+                            placeholder="Scope (e.g. for 10s video)"
+                            className="sm:col-span-3 p-2 rounded-lg border border-slate-200 text-xs font-medium bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={tier.note || ''}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceTiers || [])];
+                              next[idx] = { ...next[idx], note: e.target.value };
+                              setFormData({ ...formData, serviceTiers: next });
+                            }}
+                            placeholder="Short note"
+                            className="sm:col-span-2 p-2 rounded-lg border border-slate-200 text-xs font-medium bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                serviceTiers: (prev.serviceTiers || []).filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="sm:col-span-1 p-2 text-rose-500 hover:text-rose-700 border-none bg-transparent cursor-pointer flex justify-center"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Extra Optional Add-ons List */}
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                      Optional Add-ons / Extras ({(formData.serviceAddons || []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          serviceAddons: [
+                            ...(prev.serviceAddons || []),
+                            { id: `addon_${Date.now()}`, label: '', price: 199 }
+                          ]
+                        }))
+                      }
+                      className="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-[11px] border-none cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Extra Charge
+                    </button>
+                  </div>
+
+                  {(formData.serviceAddons || []).length > 0 && (
+                    <div className="space-y-2">
+                      {(formData.serviceAddons || []).map((addon, idx) => (
+                        <div key={addon.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 items-center">
+                          <input
+                            type="text"
+                            value={addon.label || ''}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceAddons || [])];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              setFormData({ ...formData, serviceAddons: next });
+                            }}
+                            placeholder="Add-on Name (e.g. Voiceover / Script / Fast Delivery)"
+                            className="sm:col-span-8 p-2 rounded-lg border border-slate-200 text-xs font-bold bg-white"
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={addon.price ?? 0}
+                            onChange={(e) => {
+                              const next = [...(formData.serviceAddons || [])];
+                              next[idx] = { ...next[idx], price: Math.max(0, Number(e.target.value) || 0) };
+                              setFormData({ ...formData, serviceAddons: next });
+                            }}
+                            placeholder="+₹ Price"
+                            className="sm:col-span-3 p-2 rounded-lg border border-slate-200 text-xs font-bold bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                serviceAddons: (prev.serviceAddons || []).filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="sm:col-span-1 p-2 text-rose-500 hover:text-rose-700 border-none bg-transparent cursor-pointer flex justify-center"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 3: Description, Point-wise Highlights & WhatsApp CTA */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
@@ -1251,7 +2005,7 @@ export const SocialMediaServicesManager = () => {
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                    Detailed Description &amp; What's Included
+                    Detailed Description &amp; Service Scope
                   </label>
                   <textarea
                     rows={3}
@@ -1262,17 +2016,86 @@ export const SocialMediaServicesManager = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                    Deliverable File Formats / Scope
+                {/* Point-wise Bullet Highlights */}
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                    <ListChecks className="w-3.5 h-3.5 text-purple-600" /> Key Highlights / Included Features (Bullet Points)
                   </label>
-                  <input
-                    type="text"
-                    value={formData.deliverables}
-                    onChange={(e) => setFormData({ ...formData, deliverables: e.target.value })}
-                    placeholder="e.g. High-Res PNG, PDF, MP4 Reel + Source Files"
-                    className="w-full p-3 rounded-xl border border-slate-200 font-medium text-slate-800 focus:outline-none focus:border-purple-500 text-[13.5px]"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newHighlightText}
+                      onChange={(e) => setNewHighlightText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newHighlightText.trim()) {
+                          e.preventDefault();
+                          setFormData((prev) => ({ ...prev, highlights: [...(prev.highlights || []), newHighlightText.trim()] }));
+                          setNewHighlightText('');
+                        }
+                      }}
+                      placeholder="Type a highlight point and press Add (e.g. Trending Audio & Subtitles)..."
+                      className="flex-1 p-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 focus:outline-none focus:border-purple-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newHighlightText.trim()) return;
+                        setFormData((prev) => ({ ...prev, highlights: [...(prev.highlights || []), newHighlightText.trim()] }));
+                        setNewHighlightText('');
+                      }}
+                      className="px-4 py-2 rounded-xl bg-purple-600 text-white font-bold text-xs border-none cursor-pointer"
+                    >
+                      + Add Point
+                    </button>
+                  </div>
+                  {(formData.highlights || []).length > 0 && (
+                    <div className="space-y-1.5">
+                      {(formData.highlights || []).map((pt, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-purple-50/70 border border-purple-100 text-xs font-semibold text-slate-800">
+                          <span>• {pt}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                highlights: (prev.highlights || []).filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="text-rose-500 hover:text-rose-700 bg-transparent border-none cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                      Deliverable Formats / Summary
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.deliverables}
+                      onChange={(e) => setFormData({ ...formData, deliverables: e.target.value })}
+                      placeholder="e.g. MP4 Reel, High-Res PNG, Campaign Setup"
+                      className="w-full p-3 rounded-xl border border-slate-200 font-medium text-slate-800 focus:outline-none focus:border-purple-500 text-[13.5px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                      <MessageCircle className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Button Text
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.whatsAppCtaLabel ?? 'Connect on WhatsApp'}
+                      onChange={(e) => setFormData({ ...formData, whatsAppCtaLabel: e.target.value })}
+                      placeholder="e.g. Connect on WhatsApp"
+                      className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-purple-500 text-[13.5px]"
+                    />
+                  </div>
                 </div>
               </div>
 

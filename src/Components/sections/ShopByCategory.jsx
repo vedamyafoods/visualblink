@@ -118,7 +118,7 @@ export function ShopByCategory({ setCurrentPage }) {
   }
 
   return (
-    <section className="py-12 sm:py-14 lg:py-16 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
+    <section className="py-9 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
 
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
@@ -126,7 +126,13 @@ export function ShopByCategory({ setCurrentPage }) {
 
         <div className="relative mb-8 sm:mb-9">
 
-          <div className="flex flex-col items-center text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center text-center"
+          >
 
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase">
@@ -144,7 +150,7 @@ export function ShopByCategory({ setCurrentPage }) {
               Explore our wide range of premium printing products
             </p>
 
-          </div>
+          </motion.div>
 
           {/* Desktop View All */}
           <button
@@ -198,8 +204,10 @@ export function ShopByCategory({ setCurrentPage }) {
                 <motion.div
                   key={cat.id || cat.title || idx}
                   data-category-card
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
+                  whileHover={{ y: -6, scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   viewport={{ once: true }}
                   transition={{
                     delay: idx * 0.04,
@@ -349,8 +357,8 @@ export function ShopByCategory({ setCurrentPage }) {
             aria-label="Previous categories"
             className="
               absolute
-              left-0
-              top-1/2
+              left-1
+              top-[40%]
               -translate-y-1/2
               z-20
 
@@ -385,8 +393,8 @@ export function ShopByCategory({ setCurrentPage }) {
             aria-label="Next categories"
             className="
               absolute
-              right-0
-              top-1/2
+              right-1
+              top-[40%]
               -translate-y-1/2
               z-20
 

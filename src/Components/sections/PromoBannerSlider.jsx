@@ -117,11 +117,15 @@ export function PromoBannerSlider({ setCurrentPage }) {
   );
 
   return (
-    <section className="py-6 sm:py-8 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
+    <section className="py-12 sm:py-14 lg:py-16 bg-[#F9FAFB] font-sans border-b border-[#E2E8F0]">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* Dynamic Height & Controllable Overlay Banner Container */}
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
           onClick={() => {
@@ -280,7 +284,7 @@ export function PromoBannerSlider({ setCurrentPage }) {
               ))}
             </div>
           )}
-        </div>
+        </motion.div>
 
       </div>
     </section>

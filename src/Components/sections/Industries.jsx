@@ -52,7 +52,7 @@ export function Industries({ setCurrentPage }) {
 
   return (
     <section className="
-      py-9 sm:py-12 lg:py-16
+      py-12 sm:py-14 lg:py-16
       bg-[#F9FAFB]
       font-sans
       border-b border-[#E2E8F0]
@@ -65,66 +65,52 @@ export function Industries({ setCurrentPage }) {
 
         {/* ================= SECTION HEADER ================= */}
 
-        <div className="
-          flex items-end justify-between
-          gap-3 mb-5 sm:mb-7
-        ">
+        <div className="relative mb-8 sm:mb-9">
 
-          <div className="min-w-0">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center text-center"
+          >
 
-            <span className="
-              text-[#025afc]
-              text-[10px] sm:text-[12px]
-              font-bold tracking-wider
-              uppercase
-            ">
-              SOLUTIONS FOR EVERY INDUSTRY
-            </span>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase">
+                SOLUTIONS FOR EVERY INDUSTRY
+              </span>
+              <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] rounded-full" />
+            </div>
 
-            <h2 className="
-              text-[21px] sm:text-3xl
-              font-bold text-[#0F172A]
-              tracking-tight
-              mt-1
-            ">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-tight">
               Built for Your{' '}
               <span className="text-gradient">
                 Business
               </span>
             </h2>
 
-            <p className="
-              text-[12px] sm:text-[14px]
-              text-slate-500
-              mt-1
-            ">
+            <p className="text-slate-500 text-sm sm:text-[15px] mt-2">
               Printing solutions for every business.
             </p>
 
-          </div>
+          </motion.div>
 
           <button
             type="button"
             onClick={() => handleLink()}
             className="
-              inline-flex items-center
-              gap-1
-              text-[12px] sm:text-[14px]
-              font-bold
+              hidden sm:flex
+              absolute right-0 top-3
+              items-center gap-1.5
+              text-[14px] font-bold
               text-[#025afc]
               hover:text-[#6a32f0]
               transition-colors
-              border-none bg-transparent
-              cursor-pointer
-              shrink-0
-              mb-1
+              bg-transparent border-none cursor-pointer
             "
           >
             <span>View All</span>
-
-            <FiArrowRight className="
-              w-3.5 h-3.5 sm:w-4 sm:h-4
-            " />
+            <FiArrowRight className="w-4 h-4" />
           </button>
 
         </div>
@@ -147,13 +133,16 @@ export function Industries({ setCurrentPage }) {
 
               initial={{
                 opacity: 0,
-                y: 15
+                y: 18
               }}
 
               whileInView={{
                 opacity: 1,
                 y: 0
               }}
+
+              whileHover={{ y: -6, scale: 1.015 }}
+              whileTap={{ scale: 0.98 }}
 
               viewport={{
                 once: true,
@@ -289,7 +278,7 @@ export function Industries({ setCurrentPage }) {
                   leading-snug
                   group-hover:text-[#025afc]
                   transition-colors
-                  min-h-[32px] sm:min-h-[40px]
+                  sm:min-h-[12x]
                 ">
                   {sol.title}
                 </h3>
@@ -300,6 +289,7 @@ export function Industries({ setCurrentPage }) {
                   leading-relaxed
                   mt-1
                   line-clamp-2
+                  sm:min-h-[42px]
                 ">
                   {sol.desc}
                 </p>
@@ -352,6 +342,18 @@ export function Industries({ setCurrentPage }) {
 
           ))}
 
+        </div>
+
+        {/* Mobile View All */}
+        <div className="flex justify-center mt-5 sm:hidden">
+          <button
+            type="button"
+            onClick={() => handleLink()}
+            className="flex items-center gap-2 text-sm font-bold text-[#025afc] hover:text-[#6a32f0] transition-colors bg-transparent border-none cursor-pointer"
+          >
+            <span>View All Solutions</span>
+            <FiArrowRight className="w-4 h-4" />
+          </button>
         </div>
 
       </div>

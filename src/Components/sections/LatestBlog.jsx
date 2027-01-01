@@ -238,60 +238,31 @@ export function LatestBlog({ setCurrentPage }) {
 
 
         {/* ======================================
-            SECTION HEADER
+            SECTION HEADER (Centered Matching Shop by Category)
         ====================================== */}
 
-        <div className="
-          flex
-          items-end
-          justify-between
-          gap-4
-          mb-7
-          sm:mb-9
-        ">
+        <div className="relative mb-8 sm:mb-9">
 
-          <div className="min-w-0">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center text-center"
+          >
 
-            <div className="
-              flex
-              items-center
-              gap-2
-              mb-2
-            ">
+            <div className="flex items-center gap-2 mb-1.5">
 
-              <span className="
-                text-[#025afc]
-                text-[11px]
-                sm:text-[13px]
-                font-bold
-                tracking-[0.12em]
-                uppercase
-              ">
+              <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase">
                 TIPS, IDEAS & INSPIRATION
               </span>
 
-              <span className="
-                h-[2px]
-                w-7
-                bg-gradient-to-r
-                from-[#05defd]
-                to-[#6a32f0]
-                rounded-full
-                shrink-0
-              "/>
+              <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] rounded-full"/>
 
             </div>
 
 
-            <h2 className="
-              text-[25px]
-              sm:text-3xl
-              lg:text-4xl
-              font-bold
-              text-[#0F172A]
-              tracking-tight
-              leading-tight
-            ">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-tight">
 
               Latest from Our{' '}
 
@@ -302,18 +273,13 @@ export function LatestBlog({ setCurrentPage }) {
             </h2>
 
 
-            <p className="
-              text-[13px]
-              sm:text-[14px]
-              text-slate-500
-              mt-2
-            ">
+            <p className="text-slate-500 text-sm sm:text-[15px] mt-2">
 
               Ideas, insights and inspiration for your business.
 
             </p>
 
-          </div>
+          </motion.div>
 
 
           {/* VIEW ALL */}
@@ -323,11 +289,14 @@ export function LatestBlog({ setCurrentPage }) {
             onClick={handleLink}
 
             className="
-              inline-flex
+              hidden
+              sm:flex
+              absolute
+              right-0
+              top-3
               items-center
               gap-1.5
-              text-[13px]
-              sm:text-[14px]
+              text-[14px]
               font-bold
               text-[#025afc]
               hover:text-[#6a32f0]
@@ -336,8 +305,6 @@ export function LatestBlog({ setCurrentPage }) {
               border-none
               cursor-pointer
               whitespace-nowrap
-              shrink-0
-              mb-1
               group
             "
           >
@@ -491,6 +458,8 @@ export function LatestBlog({ setCurrentPage }) {
                 opacity: 1,
                 y: 0
               }}
+
+              whileHover={{ y: -6 }}
 
               viewport={{
                 once: true

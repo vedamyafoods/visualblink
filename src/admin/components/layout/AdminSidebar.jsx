@@ -22,7 +22,8 @@ import {
   LogOut,
   CreditCard,
   Share2,
-  FileCode
+  FileCode,
+  Video
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -82,6 +83,20 @@ export const AdminSidebar = ({ onSwitchToWebsite, isMobileOpen, onCloseMobileSid
           badgeColor: 'bg-purple-600 text-white'
         },
         {
+          id: 'growth_plans',
+          label: 'Growth Studio Plans',
+          icon: Sparkles,
+          badge: 'Packages',
+          badgeColor: 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+        },
+        {
+          id: 'instagram_reels',
+          label: 'Instagram Reels',
+          icon: Video,
+          badge: 'Homepage',
+          badgeColor: 'bg-gradient-to-r from-pink-600 to-purple-600 text-white'
+        },
+        {
           id: 'templates',
           label: 'Templates',
           icon: FileCode,
@@ -97,7 +112,7 @@ export const AdminSidebar = ({ onSwitchToWebsite, isMobileOpen, onCloseMobileSid
         },
         // { id: 'print_matrix', label: 'Options & Finishes Matrix', icon: Layers, badge: 'Global', badgeColor: 'bg-blue-600 text-white' },
         { id: 'homepage_customizer', label: 'Homepage Studio', icon: Sparkles, badge: 'Live', badgeColor: 'bg-gradient-to-r from-[#025afc] to-amber-500 text-white' },
-        { id: 'pricing', label: 'Pricing & GST Engine', icon: Calculator },
+        { id: 'pricing', label: 'Pricing Engine', icon: Calculator },
         { id: 'cloudinary', label: 'Cloudinary Asset Hub', icon: ImageIcon },
       ]
     },

@@ -20,8 +20,8 @@ export default async function handler(req, res) {
 
     let recalculatedSubtotal = 0;
     const validatedItems = [];
-    let dominantGstRate = 18;
-    let pricesIncludeGst = false;
+    let dominantGstRate = 0;
+    let pricesIncludeGst = true;
 
     // Fetch product pricing & policies from database
     for (const item of items) {
@@ -29,8 +29,8 @@ export default async function handler(req, res) {
       const requestedQty = Math.max(1, parseInt(item.quantity || item.qty || 1, 10));
       let productName = item.productName || item.name || 'Custom Printed Product';
       let paymentPolicy = item.paymentPolicy || DEFAULT_ADVANCE_POLICY;
-      let itemTaxRate = 18;
-      let itemTaxInclusive = false;
+      let itemTaxRate = 0;
+      let itemTaxInclusive = true;
 
       let dbBasePrice = 0;
 
@@ -43,12 +43,6 @@ export default async function handler(req, res) {
             dbBasePrice = Math.max(0, Number(data.basePrice ?? data.price ?? 0));
             if (data.paymentPolicy) {
               paymentPolicy = data.paymentPolicy;
-            }
-            if (data.taxRate !== undefined) {
-              itemTaxRate = Number(data.taxRate);
-            }
-            if (data.taxInclusive !== undefined) {
-              itemTaxInclusive = Boolean(data.taxInclusive);
             }
           }
         } catch (dbErr) {

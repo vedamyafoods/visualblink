@@ -107,31 +107,31 @@ export function HowItWorks() {
   }
 
   return (
-    <section className="py-10 sm:py-20 bg-[#FAFBFD] font-sans border-b border-[#E7EAF0]">
+    <section className="py-12 sm:py-14 lg:py-16 bg-[#FAFBFD] font-sans border-b border-[#E7EAF0]">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
-        {/* Section Header Matching Reference Image 100% */}
-        <div className="text-center mb-16">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#025afc] inline-block" />
-            <span className="h-[2px] w-8 bg-[#025afc] inline-block rounded-full" />
-            <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase px-1">
+        {/* Section Header Matching Shop by Category */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col items-center text-center mb-8 sm:mb-9"
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase">
               SIMPLE 4-STEP JOURNEY
             </span>
-            <span className="h-[2px] w-8 bg-[#025afc] inline-block rounded-full" />
-            <span className="w-1.5 h-1.5 rounded-full bg-[#025afc] inline-block" />
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] rounded-full" />
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[38px] font-bold text-[#07152F] tracking-tight">
-            How It Works
+          <h2 className="text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-tight">
+            How It <span className="text-gradient">Works</span>
           </h2>
-          <p className="text-[#667085] text-[16px] sm:text-[17px] font-normal mt-2 max-w-lg mx-auto leading-relaxed">
-            Simple 4 steps to get your print products delivered to your doorstep.
+          <p className="text-slate-500 text-sm sm:text-[15px] mt-2 max-w-lg mx-auto">
+            Simple 4 steps to get your print products delivered to your doorstep
           </p>
-
-          {/* Underline Indicator */}
-          <div className="w-12 h-1 bg-[#025afc] rounded-full mx-auto mt-4" />
-        </div>
+        </motion.div>
 
         {/* 4 Process Cards Grid */}
         <div className="relative">
@@ -169,7 +169,8 @@ export function HowItWorks() {
                 {/* Card Main Body Container */}
                 <motion.div
                   variants={stepVariants}
-                  className="group w-full bg-white rounded-[24px] border border-[#E7EAF0] shadow-sm hover:shadow-2xl transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 text-center flex flex-col items-center relative overflow-hidden pt-12 pb-8 px-5 min-h-[340px]"
+                  whileHover={{ y: -8 }}
+                  className="group w-full bg-white rounded-[24px] border border-[#E7EAF0] shadow-sm hover:shadow-2xl transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] text-center flex flex-col items-center relative overflow-hidden pt-12 pb-8 px-5 min-h-[340px]"
                 >
                   {/* Top-Left Wave Soft Pastel Background SVG */}
                   <svg className="absolute top-0 left-0 w-36 h-36 pointer-events-none" viewBox="0 0 120 120" fill="none">

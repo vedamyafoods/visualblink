@@ -209,21 +209,14 @@ export function CheckoutPage({ setCurrentPage }) {
   const expressFee = isExpress ? (serverSummary?.expressFee ?? APP_CONFIG.EXPRESS_SHIPPING_FEE) : 0;
   const shipping = serverSummary?.shippingFee ?? (subtotal > APP_CONFIG.FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : APP_CONFIG.STANDARD_SHIPPING_FEE);
 
-  // Intra-state vs Inter-state check (Merchant origin state: Karnataka)
   const isIntraState = serverSummary ? serverSummary.isCustomerIntraState : (state || '').trim().toLowerCase() === 'karnataka';
-  const gstRate = serverSummary?.gstRate ?? 18;
-  const pricesIncludeGst = serverSummary?.pricesIncludeGst ?? false;
-
-  // Taxable Value is strictly the net product subtotal (Goods & Services value)
   const netGoods = Math.max(0, subtotal - couponDiscount);
   const totalLogistics = shipping + expressFee;
   const taxableAmount = serverSummary?.taxableAmount ?? netGoods;
+  const totalGst = 0;
 
-  // GST 18% on Taxable Goods & Services
-  const totalGst = serverSummary?.totalGst ?? Math.round((taxableAmount * gstRate) / 100);
-
-  // Grand Total: Taxable Goods + Total GST (18%) + Shipping Logistics
-  const grandTotal = serverSummary?.finalPayable ?? Math.round(taxableAmount + totalGst + totalLogistics);
+  // Grand Total: Net Goods & Services + Shipping Logistics (all prices inclusive of all taxes)
+  const grandTotal = serverSummary?.finalPayable ?? Math.round(taxableAmount + totalLogistics);
 
   // Dynamic Advance Policy Resolution
   const advancePercentage = serverSummary?.advancePercentage ?? 50;
@@ -960,7 +953,7 @@ export function CheckoutPage({ setCurrentPage }) {
             <div className="bg-white rounded-3xl p-6 border border-[#E7EAF0] shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-[#0B1633] flex items-center gap-2">
-                  <FiBriefcase className="w-4 h-4 text-[#025afc]" /> 3. GST & Business Details
+                  <FiBriefcase className="w-4 h-4 text-[#025afc]" /> 3. Business Billing Details (Optional)
                 </h3>
 
                 <label className="flex items-center gap-2 text-[14px] font-bold text-[#025afc] cursor-pointer">
@@ -1145,22 +1138,22 @@ export function CheckoutPage({ setCurrentPage }) {
                   </span>
                 </div>
 
-                <div className="pt-2 border-t border-blue-200/40 space-y-1.5 text-[12.5px] text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Taxable Value</span>
-                    <span className="font-semibold text-slate-800">₹{taxableAmount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="flex justify-between font-semibold text-slate-700">
-                    <span>Total Tax (GST 18%)</span>
-                    <span className="text-slate-900 font-bold">₹{totalGst.toLocaleString()}</span>
-                  </div>
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]">
+                  <span className="font-bold text-emerald-800 flex items-center gap-1.5">
+                    <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Price Transparency
+                  </span>
+                  <span className="font-extrabold text-emerald-700 uppercase tracking-wide text-[11px]">
+                    Inclusive of all taxes
+                  </span>
                 </div>
               </div>
 
               {/* Grand Total */}
               <div className="pt-3 border-t border-blue-200/60 flex justify-between items-baseline">
-                <span className="text-[13px] font-bold text-slate-700 uppercase tracking-wider">TOTAL PAYABLE</span>
+                <div>
+                  <span className="text-[13px] font-bold text-slate-700 uppercase tracking-wider block">TOTAL PAYABLE</span>
+                  <span className="text-[10.5px] font-bold text-emerald-700">Inclusive of all taxes</span>
+                </div>
                 <span className="text-2xl font-bold text-[#0B1633]">₹{grandTotal.toLocaleString()}</span>
               </div>
 
@@ -1318,9 +1311,9 @@ export function CheckoutPage({ setCurrentPage }) {
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 text-[13.5px] mb-1">6. Official GST Tax Invoicing</h4>
+                <h4 className="font-bold text-slate-900 text-[13.5px] mb-1">6. Pricing &amp; All-Inclusive Taxes</h4>
                 <p>
-                  All transactions include applicable GST (18% default). A compliant tax invoice featuring your provided GSTIN and total tax (GST 18%) will be generated and issued upon order confirmation.
+                  All product prices and order totals displayed on Visual Blink are inclusive of all applicable taxes with no hidden surcharges added at checkout. An order receipt and billing summary will be issued upon confirmation.
                 </p>
               </div>
 

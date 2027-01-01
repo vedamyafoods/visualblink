@@ -486,3 +486,55 @@ export function getCloudinaryTransformedUrl(url, transformation = 'c_fill,w_800,
 
   return url.replace('/upload/', `/upload/${transformation}/`);
 }
+
+/**
+ * Checks whether a URL points to a playable direct video stream
+ */
+export function isDirectVideoUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim().toLowerCase();
+  if (!trimmed) return false;
+  if (trimmed.includes('/video/upload/')) return true;
+  return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(trimmed);
+}
+
+/**
+ * Generates an optimized responsive Cloudinary video delivery URL
+ */
+export function getOptimizedVideoUrl(url, { width = 480, quality = 'auto:good' } = {}) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  const match = trimmed.match(/^(https?:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.*)$/i);
+  if (!match) return trimmed;
+  const rest = match[2];
+  if (/^s--[^/]+--\//.test(rest)) return trimmed;
+  const cleanRest = rest.replace(/^[^/]*_(?:auto|limit|fill|fit|good|eco)[^/]*\//i, '');
+  return `${match[1]}w_${Math.round(width)},c_limit,f_auto,q_${quality}/${cleanRest}`;
+}
+
+/**
+ * Extracts a first-second JPEG poster frame from a Cloudinary video URL
+ */
+export function getVideoPosterUrl(videoUrl, { width = 480, fallback = '' } = {}) {
+  if (!videoUrl || typeof videoUrl !== 'string') return fallback;
+  const trimmed = videoUrl.trim();
+  const match = trimmed.match(/^(https?:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.*)$/i);
+  if (!match) return fallback;
+  const rest = match[2];
+  if (/^s--[^/]+--\//.test(rest)) return fallback;
+  const cleanRest = rest.replace(/\.(mp4|mov|webm|m4v)(\?.*)?$/i, '.jpg');
+  return `${match[1]}f_jpg,so_1,w_${Math.round(width)},c_limit,q_auto/${cleanRest}`;
+}
+
+/**
+ * Generates an optimized Cloudinary image URL
+ */
+export function getOptimizedImageUrl(url, { width = 480 } = {}) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  const match = trimmed.match(/^(https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/i);
+  if (!match) return trimmed;
+  const rest = match[2];
+  if (/^s--[^/]+--\//.test(rest)) return trimmed;
+  return `${match[1]}w_${Math.round(width)},c_limit,f_auto,q_auto/${rest}`;
+}

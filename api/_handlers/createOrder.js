@@ -161,8 +161,8 @@ export default async function handler(req, res) {
         shippingFee,
         expressFee,
         isShippingTaxable: false,
-        pricesIncludeGst: false,
-        gstRate: 18,
+        pricesIncludeGst: true,
+        gstRate: 0,
         customerState
       });
 

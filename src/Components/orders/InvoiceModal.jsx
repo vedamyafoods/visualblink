@@ -178,14 +178,11 @@ export function InvoiceModal({ isOpen, onClose, order }) {
   // Taxable Value of Goods & Services: strictly net subtotal (goods & services addon)
   const taxableGoods = Number(pricing.taxableGoodsAmount || pricing.taxableAmount || Math.max(0, subtotal - discount) || 0);
 
-  // Total Tax (18% GST)
-  let totalGst = Number(pricing.totalGst || order.gstAmount || 0);
-  if (!totalGst && taxableGoods > 0) {
-    totalGst = Math.round((taxableGoods * 0.18) * 100) / 100;
-  }
+  // Total Tax: All displayed prices are inclusive of all taxes
+  const totalGst = 0;
 
-  // Grand Total: Taxable Goods + GST + Shipping Logistics
-  const grandTotal = Number(order.totalAmount || pricing.grandTotal || (taxableGoods + totalGst + shipping) || 0);
+  // Grand Total: Subtotal + Shipping Logistics (Inclusive of all taxes)
+  const grandTotal = Number(order.totalAmount || pricing.grandTotal || (taxableGoods + shipping) || 0);
 
   // Payments & Ledger
   const payment = order.payment || {};
@@ -406,11 +403,11 @@ export function InvoiceModal({ isOpen, onClose, order }) {
                 </div>
               )}
 
-              {/* Unified Tax (GST 18%) - Clean, single row */}
-              <div className="flex justify-between text-slate-900 font-bold text-[11.5px] pt-1.5 border-t border-dashed border-slate-300">
-                <span>Total Tax (GST 18%):</span>
-                <span className="font-mono">
-                  ₹{totalGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {/* Inclusive Tax Badge Row */}
+              <div className="flex justify-between items-center text-emerald-700 font-bold text-[11px] pt-1.5 border-t border-dashed border-slate-300">
+                <span>Taxes:</span>
+                <span className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded font-extrabold uppercase tracking-wide text-[10px]">
+                  Inclusive of all taxes
                 </span>
               </div>
 

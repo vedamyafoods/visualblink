@@ -33,10 +33,12 @@ export const AdminHeader = ({ onOpenMobileSidebar }) => {
       case 'design_desk': return 'Custom Design Request Desk';
       case 'catalog': return 'Product Catalog & Variant Matrix';
       case 'social_media': return 'Social Media & Digital Services';
+      case 'growth_plans': return 'Growth Studio Plans & Packages';
+      case 'instagram_reels': return 'Instagram Reels (Moments That Inspire Us)';
       case 'templates': return 'CDR & Print Templates Studio';
       case 'category_manager': return 'Categories & Subcategories Master';
       case 'homepage_customizer': return 'Homepage Studio & Navigation';
-      case 'pricing': return 'Dynamic Pricing & GST Engine';
+      case 'pricing': return 'Dynamic Pricing Engine';
       case 'cloudinary': return 'Cloudinary Asset Library';
       case 'crm': return 'Customer Directory (CRM)';
       case 'logistics': return 'Logistics & Dispatch Log';

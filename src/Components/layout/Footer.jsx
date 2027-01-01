@@ -117,6 +117,7 @@ export function Footer({ setCurrentPage }) {
             <h4 className="text-[14px] font-bold text-[#0F172A] uppercase tracking-wider mb-4">Our Services</h4>
             <ul className="space-y-2.5 text-[14px] font-semibold text-slate-500">
               <li><button onClick={() => handleLink('services')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Design Support</button></li>
+              <li><button onClick={() => handleLink('growth-plans')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Growth Studio Plans</button></li>
               <li><button onClick={() => handleLink('products')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Custom Printing</button></li>
               <li><button onClick={() => handleLink('products', { category: 'Gifts' })} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Corporate Gifting</button></li>
               <li><button onClick={() => handleLink('quote')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Bulk Orders</button></li>
@@ -158,14 +159,33 @@ export function Footer({ setCurrentPage }) {
 
         </div>
 
-        {/* Bottom Sub-footer Row (Matching Screenshot 2) */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 text-[14px] font-semibold text-slate-400">
+        {/* Bottom Sub-footer Row */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 text-[13.5px] font-semibold text-slate-400">
           <div className="text-center sm:text-left">
             <p>© 2026 Visual Blink. All rights reserved.</p>
             <p className="mt-1 text-[13px] text-slate-500 font-normal">
               A unit of <span className="font-bold text-slate-700">{BRANDING.parentCompany}</span>
             </p>
           </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] font-bold text-slate-500">
+            <button
+              type="button"
+              onClick={() => handleLink('privacy-policy')}
+              className="hover:text-[#025afc] transition-colors bg-transparent border-none p-0 cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <span className="text-slate-300">•</span>
+            <button
+              type="button"
+              onClick={() => handleLink('terms-conditions')}
+              className="hover:text-[#025afc] transition-colors bg-transparent border-none p-0 cursor-pointer"
+            >
+              Terms &amp; Conditions
+            </button>
+          </div>
+
           <p className="flex items-center gap-1">
             designed by{' '}
             <a

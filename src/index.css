@@ -105,37 +105,41 @@ body {
   box-shadow: 0 8px 20px rgba(192, 38, 211, 0.25);
 }
 
-/* Eye-catching Designer Button Bounce & Glow Animation */
+/* Eye-catching Designer Button Attention Pop & Shine Sweep Animation */
 @keyframes designer-bounce {
-  0%, 100% {
+  0%, 72%, 100% {
     transform: translateY(0) scale(1);
-    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.4);
+    box-shadow: 0 4px 14px rgba(24, 184, 101, 0.35);
   }
-  15% {
-    transform: translateY(-9px) scale(1.08) rotate(-2deg);
-    box-shadow: 0 14px 28px rgba(37, 211, 102, 0.65);
+  78% {
+    transform: translateY(-4px) scale(1.06);
+    box-shadow: 0 10px 26px rgba(24, 184, 101, 0.55);
   }
-  25% {
-    transform: translateY(0) scale(0.96) rotate(2deg);
+  84% {
+    transform: translateY(0) scale(0.98);
   }
-  35% {
-    transform: translateY(-5px) scale(1.04) rotate(-1deg);
-    box-shadow: 0 10px 20px rgba(37, 211, 102, 0.5);
+  90% {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 8px 20px rgba(24, 184, 101, 0.45);
   }
-  45% {
-    transform: translateY(0) scale(1) rotate(0deg);
+}
+
+@keyframes btn-sheen-sweep {
+  0%, 60% {
+    transform: translateX(-140%) skewX(-20deg);
   }
-  55% {
-    transform: scale(1.03);
-  }
-  65% {
-    transform: scale(1);
+  85%, 100% {
+    transform: translateX(240%) skewX(-20deg);
   }
 }
 
 .animate-designer-bounce {
-  animation: designer-bounce 2.6s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+  animation: designer-bounce 3.4s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
   transform-origin: center bottom;
+}
+
+.animate-btn-sheen {
+  animation: btn-sheen-sweep 3.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

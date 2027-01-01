@@ -710,6 +710,596 @@ export const saveSocialMediaCategoriesToFirestore = async (categoriesData) => {
   }
 };
 
+// ── Social Media Dropdown Options (Service Types & Platforms) ──
+const SOCIAL_OPTIONS_LOCAL_KEY = 'visualblink_social_service_options';
+
+export const DEFAULT_SOCIAL_SERVICE_OPTIONS = {
+  serviceTypes: [
+    'Post Design',
+    'Story Design',
+    'Banner / Cover',
+    'Carousel',
+    'Animated / Motion',
+    'Profile Branding',
+    'Reel / Video',
+    'Ad Campaign',
+    'Website / Landing Page'
+  ],
+  platforms: [
+    'Instagram',
+    'Facebook',
+    'YouTube',
+    'LinkedIn',
+    'WhatsApp',
+    'Google',
+    'All Platforms'
+  ]
+};
+
+export const subscribeToSocialServiceOptions = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(SOCIAL_OPTIONS_LOCAL_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return {
+          serviceTypes: Array.isArray(parsed?.serviceTypes) && parsed.serviceTypes.length > 0
+            ? parsed.serviceTypes
+            : DEFAULT_SOCIAL_SERVICE_OPTIONS.serviceTypes,
+          platforms: Array.isArray(parsed?.platforms) && parsed.platforms.length > 0
+            ? parsed.platforms
+            : DEFAULT_SOCIAL_SERVICE_OPTIONS.platforms
+        };
+      }
+    } catch { }
+    return DEFAULT_SOCIAL_SERVICE_OPTIONS;
+  };
+
+  onUpdate(getLocal());
+
+  const handleLocalEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('social_service_options_updated', handleLocalEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'social_media_options');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const d = docSnap.data();
+        const merged = {
+          serviceTypes: Array.isArray(d?.serviceTypes) && d.serviceTypes.length > 0
+            ? d.serviceTypes
+            : DEFAULT_SOCIAL_SERVICE_OPTIONS.serviceTypes,
+          platforms: Array.isArray(d?.platforms) && d.platforms.length > 0
+            ? d.platforms
+            : DEFAULT_SOCIAL_SERVICE_OPTIONS.platforms
+        };
+        try {
+          localStorage.setItem(SOCIAL_OPTIONS_LOCAL_KEY, JSON.stringify(merged));
+        } catch { }
+        onUpdate(merged);
+      }
+    }, (err) => {
+      console.warn('Social options snapshot note:', err.message);
+    });
+  } catch (err) {
+    console.warn('Social options setup note:', err.message);
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('social_service_options_updated', handleLocalEvt);
+    }
+  };
+};
+
+export const saveSocialServiceOptionsToFirestore = async (optionsData) => {
+  const clean = {
+    serviceTypes: Array.isArray(optionsData?.serviceTypes) ? optionsData.serviceTypes.filter(Boolean) : DEFAULT_SOCIAL_SERVICE_OPTIONS.serviceTypes,
+    platforms: Array.isArray(optionsData?.platforms) ? optionsData.platforms.filter(Boolean) : DEFAULT_SOCIAL_SERVICE_OPTIONS.platforms
+  };
+  try {
+    localStorage.setItem(SOCIAL_OPTIONS_LOCAL_KEY, JSON.stringify(clean));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('social_service_options_updated'));
+    }
+  } catch { }
+
+  try {
+    const docRef = doc(db, 'site_settings', 'social_media_options');
+    await setDoc(docRef, { ...clean, updatedAt: serverTimestamp() }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Saving social service options Firestore note:', err.message);
+    return false;
+  }
+};
+
+// ── Social Media Growth Studio Pricing Plans ──
+const GROWTH_PLANS_LOCAL_KEY = 'visualblink_growth_plans';
+
+export const DEFAULT_GROWTH_PLANS_CONFIG = {
+  eyebrow: 'FLEXIBLE PLANS FOR YOUR GROWTH',
+  headingPrefix: 'Choose the',
+  headingHighlight: 'Perfect',
+  headingSuffix: 'Plan',
+  subtitle: 'Powerful social media marketing, reels & creative design plans built for brands, freelancers and growing teams.',
+  topCtaText: 'Get Started',
+  tabs: [
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'combos', label: 'Combos' },
+    { id: 'long_term', label: 'Long term' }
+  ],
+  trustItems: [
+    { id: 't1', label: 'Secure & Reliable', icon: 'shield' },
+    { id: 't2', label: 'Dedicated Creative Team', icon: 'zap' },
+    { id: 't3', label: '24/7 Priority Support', icon: 'headphones' },
+    { id: 't4', label: 'Trusted by 10,000+ Clients', icon: 'heart' }
+  ],
+  plans: [
+    {
+      id: 'plan_basic_monthly',
+      tabId: 'monthly',
+      name: 'Basic',
+      description: 'Essential social media creatives & page setup for startups and local businesses.',
+      price: 1999,
+      originalPrice: 2999,
+      periodLabel: '/mo',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: '',
+      icon: 'rocket',
+      cardTheme: 'light',
+      ctaStyle: 'outline',
+      ctaText: 'Get Basic',
+      active: true,
+      features: [
+        '8 Custom Branded Social Posts',
+        '2 Engaging Reels / Short Videos',
+        'Hashtag Strategy & Captions',
+        'Festival & Offer Creative Pack',
+        'Instagram & Facebook Scheduling',
+        'WhatsApp Direct Support'
+      ]
+    },
+    {
+      id: 'plan_standard_monthly',
+      tabId: 'monthly',
+      name: 'Standard',
+      description: 'More creative power & reels for growing brands building consistent audience reach.',
+      price: 3999,
+      originalPrice: 5499,
+      periodLabel: '/mo',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: '',
+      icon: 'diamond',
+      cardTheme: 'light',
+      ctaStyle: 'outline',
+      ctaText: 'Get Standard',
+      active: true,
+      features: [
+        '12 Custom Posts + Carousels',
+        '4 High-Retention Edited Reels',
+        'Instagram Story Highlights & Covers',
+        'Competitor & Trend Research',
+        'Meta Boost / Ad Guidance',
+        'Priority 24-Hour Turnaround'
+      ]
+    },
+    {
+      id: 'plan_premium_monthly',
+      tabId: 'monthly',
+      name: 'Premium',
+      description: 'Full access to high-converting reels, daily presence & lead generation setup.',
+      price: 6999,
+      originalPrice: 9999,
+      periodLabel: '/mo',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: 'POPULAR',
+      icon: 'crown',
+      cardTheme: 'light',
+      ctaStyle: 'gradient',
+      ctaText: 'Get Premium',
+      active: true,
+      features: [
+        '20 Custom Branded Posts & Carousels',
+        '8 Dynamic Motion & Hook Reels',
+        'Meta Ads Campaign Management',
+        'Google Business Profile Updates',
+        'WhatsApp Marketing Broadcast Templates',
+        'Monthly Analytics & Strategy Call'
+      ]
+    },
+    {
+      id: 'plan_team_monthly',
+      tabId: 'monthly',
+      name: 'Premium Studio',
+      description: 'Complete done-for-you agency growth suite for high-volume brands & enterprises.',
+      price: 11999,
+      originalPrice: 17999,
+      periodLabel: '/mo',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: 'MOST POPULAR',
+      icon: 'users',
+      cardTheme: 'dark',
+      ctaStyle: 'white',
+      ctaText: 'Get Premium Studio',
+      active: true,
+      features: [
+        '30 Custom Posts + Daily Story Updates',
+        '12 Pro Edited Reels with Motion & SFX',
+        'Full Meta & Google Lead Ad Management',
+        'Dedicated Brand Designer & Account Lead',
+        'Conversion Landing Page Optimization',
+        '24/7 Priority Studio Support'
+      ]
+    },
+    {
+      id: 'plan_combo_launch',
+      tabId: 'combos',
+      name: 'Brand Launch Combo',
+      description: 'Logo, business stationery creatives + 15 launch social posts & reel pack.',
+      price: 4999,
+      originalPrice: 7499,
+      periodLabel: '/combo',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: 'POPULAR',
+      icon: 'zap',
+      cardTheme: 'light',
+      ctaStyle: 'gradient',
+      ctaText: 'Get Brand Combo',
+      active: true,
+      features: [
+        'Instagram & Facebook Profile Makeover',
+        '15 Launch Posts + Story Templates',
+        '3 Promotional Intro Reels',
+        'WhatsApp Catalog & Auto-Reply Copy',
+        'Editable Canva/Print Logo Kit'
+      ]
+    },
+    {
+      id: 'plan_longterm_annual',
+      tabId: 'long_term',
+      name: '6-Month Growth Partner',
+      description: 'Lock in half-yearly brand management & save 25% on ongoing creatives and reels.',
+      price: 29999,
+      originalPrice: 41999,
+      periodLabel: '/6 months',
+      taxNote: 'Inclusive of all taxes',
+      badgeText: 'MOST POPULAR',
+      icon: 'trending',
+      cardTheme: 'dark',
+      ctaStyle: 'white',
+      ctaText: 'Lock 6-Month Plan',
+      active: true,
+      features: [
+        'Everything in Monthly Premium Plan',
+        '6 Months Uninterrupted Brand Calendar',
+        'Meta & Google Ads Funnel Audits',
+        'Festive Campaigns Pre-Built Ahead of Time',
+        'Free Visiting Card & Brochure Print Credit'
+      ]
+    }
+  ]
+};
+
+const normalizeGrowthPlansConfig = (raw) => {
+  if (!raw || typeof raw !== 'object') return DEFAULT_GROWTH_PLANS_CONFIG;
+  return {
+    eyebrow: raw.eyebrow || DEFAULT_GROWTH_PLANS_CONFIG.eyebrow,
+    headingPrefix: raw.headingPrefix ?? DEFAULT_GROWTH_PLANS_CONFIG.headingPrefix,
+    headingHighlight: raw.headingHighlight ?? DEFAULT_GROWTH_PLANS_CONFIG.headingHighlight,
+    headingSuffix: raw.headingSuffix ?? DEFAULT_GROWTH_PLANS_CONFIG.headingSuffix,
+    subtitle: raw.subtitle || DEFAULT_GROWTH_PLANS_CONFIG.subtitle,
+    topCtaText: raw.topCtaText || DEFAULT_GROWTH_PLANS_CONFIG.topCtaText,
+    tabs: Array.isArray(raw.tabs) && raw.tabs.length > 0 ? raw.tabs : DEFAULT_GROWTH_PLANS_CONFIG.tabs,
+    trustItems: Array.isArray(raw.trustItems) && raw.trustItems.length > 0 ? raw.trustItems : DEFAULT_GROWTH_PLANS_CONFIG.trustItems,
+    plans: Array.isArray(raw.plans) ? raw.plans : DEFAULT_GROWTH_PLANS_CONFIG.plans
+  };
+};
+
+export const subscribeToGrowthPlansConfig = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(GROWTH_PLANS_LOCAL_KEY);
+      return stored ? normalizeGrowthPlansConfig(JSON.parse(stored)) : DEFAULT_GROWTH_PLANS_CONFIG;
+    } catch {
+      return DEFAULT_GROWTH_PLANS_CONFIG;
+    }
+  };
+
+  onUpdate(getLocal());
+
+  const handleLocalEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('growth_plans_updated', handleLocalEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'growth_plans');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const normalized = normalizeGrowthPlansConfig(docSnap.data());
+        try {
+          localStorage.setItem(GROWTH_PLANS_LOCAL_KEY, JSON.stringify(normalized));
+        } catch { }
+        onUpdate(normalized);
+      }
+    }, (err) => {
+      console.warn('Growth plans snapshot note:', err.message);
+    });
+  } catch (err) {
+    console.warn('Growth plans setup note:', err.message);
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('growth_plans_updated', handleLocalEvt);
+    }
+  };
+};
+
+export const saveGrowthPlansConfigToFirestore = async (configData) => {
+  const normalized = normalizeGrowthPlansConfig(configData);
+  try {
+    localStorage.setItem(GROWTH_PLANS_LOCAL_KEY, JSON.stringify(normalized));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('growth_plans_updated'));
+    }
+  } catch { }
+
+  try {
+    const docRef = doc(db, 'site_settings', 'growth_plans');
+    await setDoc(docRef, { ...normalized, updatedAt: serverTimestamp() }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Saving growth plans Firestore note:', err.message);
+    return false;
+  }
+};
+
+// ── Homepage Instagram Reels ("Moments That Inspire Us") ──
+const INSTAGRAM_REELS_LOCAL_KEY = 'visualblink_instagram_reels';
+const INSTAGRAM_REELS_SETTINGS_KEY = 'visualblink_instagram_reels_settings';
+
+export const DEFAULT_INSTAGRAM_REELS_SETTINGS = {
+  eyebrow: 'VISUAL BLINK ON INSTAGRAM',
+  headingPrefix: 'Moments That',
+  headingHighlight: 'Inspire Us',
+  subtitle: 'Watch our official reels & discover custom printing, packaging & brand creatives in motion.',
+  instagramHandle: '@visualblink',
+  instagramProfileUrl: 'https://www.instagram.com/visualblink',
+  ctaLabel: 'FOLLOW OUR REELS'
+};
+
+export const DEFAULT_INSTAGRAM_REELS = [
+  {
+    id: 'vb_reel_1',
+    title: 'Gold Foil & Spot UV Visiting Cards',
+    video: '',
+    poster: 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80&w=640',
+    url: 'https://www.instagram.com/',
+    tag: 'Print Studio',
+    duration: '0:25',
+    order: 10,
+    isDefault: true
+  },
+  {
+    id: 'vb_reel_2',
+    title: 'Custom Rigid & Corrugated Packaging Unboxing',
+    video: '',
+    poster: 'https://images.unsplash.com/photo-1586953208448-b95a79798f07?auto=format&fit=crop&q=80&w=640',
+    url: 'https://www.instagram.com/',
+    tag: 'Packaging',
+    duration: '0:32',
+    order: 20,
+    isDefault: true
+  },
+  {
+    id: 'vb_reel_3',
+    title: 'High-Speed Offset Brochure Printing',
+    video: '',
+    poster: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=640',
+    url: 'https://www.instagram.com/',
+    tag: 'Offset Press',
+    duration: '0:38',
+    order: 30,
+    isDefault: true
+  },
+  {
+    id: 'vb_reel_4',
+    title: 'Viral Reel Editing & Brand Content Studio',
+    video: '',
+    poster: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&q=80&w=640',
+    url: 'https://www.instagram.com/',
+    tag: 'Growth Studio',
+    duration: '0:28',
+    order: 40,
+    isDefault: true
+  },
+  {
+    id: 'vb_reel_5',
+    title: 'Corporate Diaries & Welcome Gift Sets',
+    video: '',
+    poster: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&q=80&w=640',
+    url: 'https://www.instagram.com/',
+    tag: 'Corporate Gifts',
+    duration: '0:35',
+    order: 50,
+    isDefault: true
+  }
+];
+
+export const subscribeToInstagramReels = (onUpdate, onError) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(INSTAGRAM_REELS_LOCAL_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch { }
+    return DEFAULT_INSTAGRAM_REELS;
+  };
+
+  onUpdate(getLocal());
+
+  const handleLocalEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('instagram_reels_updated', handleLocalEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const reelsRef = collection(db, 'instagram_reels');
+    unsub = onSnapshot(
+      reelsRef,
+      (snapshot) => {
+        if (snapshot.empty) {
+          onUpdate(DEFAULT_INSTAGRAM_REELS);
+        } else {
+          const items = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data()
+          }));
+          items.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          try {
+            localStorage.setItem(INSTAGRAM_REELS_LOCAL_KEY, JSON.stringify(items));
+          } catch { }
+          onUpdate(items);
+        }
+      },
+      (err) => {
+        console.warn('Could not listen to instagram_reels:', err.message);
+        if (onError) onError(err);
+        onUpdate(getLocal());
+      }
+    );
+  } catch (err) {
+    console.warn('Instagram reels setup note:', err.message);
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('instagram_reels_updated', handleLocalEvt);
+    }
+  };
+};
+
+export const addInstagramReel = async (data) => {
+  const payload = {
+    title: (data.title || '').trim(),
+    video: (data.video || '').trim(),
+    poster: (data.poster || '').trim(),
+    url: (data.url || '').trim(),
+    tag: (data.tag || 'Print Studio').trim(),
+    duration: (data.duration || '0:30').trim(),
+    order: Number(data.order) || Date.now()
+  };
+
+  const docRef = await addDoc(collection(db, 'instagram_reels'), {
+    ...payload,
+    createdAt: serverTimestamp()
+  });
+
+  try {
+    const current = JSON.parse(localStorage.getItem(INSTAGRAM_REELS_LOCAL_KEY) || '[]');
+    const next = [...(Array.isArray(current) ? current : []), { id: docRef.id, ...payload }];
+    next.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    localStorage.setItem(INSTAGRAM_REELS_LOCAL_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('instagram_reels_updated'));
+  } catch { }
+
+  return docRef.id;
+};
+
+export const updateInstagramReel = async (id, data) => {
+  const { isDefault, ...rest } = data || {};
+  const docRef = doc(db, 'instagram_reels', String(id));
+  await updateDoc(docRef, {
+    ...rest,
+    updatedAt: serverTimestamp()
+  });
+};
+
+export const deleteInstagramReel = async (id) => {
+  await deleteDoc(doc(db, 'instagram_reels', String(id)));
+};
+
+export const reorderInstagramReels = async (reelsArray) => {
+  await Promise.all(
+    (reelsArray || []).map((reel, index) => {
+      if (!reel?.id || reel.isDefault) return Promise.resolve();
+      const docRef = doc(db, 'instagram_reels', String(reel.id));
+      return updateDoc(docRef, { order: (index + 1) * 10 });
+    })
+  );
+};
+
+export const subscribeToInstagramReelsSettings = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(INSTAGRAM_REELS_SETTINGS_KEY);
+      return stored ? { ...DEFAULT_INSTAGRAM_REELS_SETTINGS, ...JSON.parse(stored) } : DEFAULT_INSTAGRAM_REELS_SETTINGS;
+    } catch {
+      return DEFAULT_INSTAGRAM_REELS_SETTINGS;
+    }
+  };
+
+  onUpdate(getLocal());
+
+  const handleEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('instagram_reels_settings_updated', handleEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    const docRef = doc(db, 'site_settings', 'instagram_reels');
+    unsub = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const merged = { ...DEFAULT_INSTAGRAM_REELS_SETTINGS, ...docSnap.data() };
+        try {
+          localStorage.setItem(INSTAGRAM_REELS_SETTINGS_KEY, JSON.stringify(merged));
+        } catch { }
+        onUpdate(merged);
+      }
+    });
+  } catch (err) {
+    console.warn('Instagram reels settings note:', err.message);
+  }
+
+  return () => {
+    unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('instagram_reels_settings_updated', handleEvt);
+    }
+  };
+};
+
+export const saveInstagramReelsSettingsToFirestore = async (settingsData) => {
+  const merged = { ...DEFAULT_INSTAGRAM_REELS_SETTINGS, ...settingsData };
+  try {
+    localStorage.setItem(INSTAGRAM_REELS_SETTINGS_KEY, JSON.stringify(merged));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('instagram_reels_settings_updated'));
+    }
+  } catch { }
+
+  try {
+    await setDoc(doc(db, 'site_settings', 'instagram_reels'), { ...merged, updatedAt: serverTimestamp() }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Saving instagram reels settings note:', err.message);
+    return false;
+  }
+};
+
 export const updateOrderStatusInFirestore = async (orderId, newStatus) => {
   try {
     const orderRef = doc(db, 'orders', orderId);

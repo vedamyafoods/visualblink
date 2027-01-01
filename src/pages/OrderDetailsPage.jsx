@@ -103,10 +103,7 @@ export function OrderDetailsPage({ setCurrentPage }) {
   const shippingFee = order.shippingFee ?? pricing.shippingFee ?? 0;
   const expressFee = order.isExpress ? (pricing.expressFee || 299) : 0;
   const taxableAmount = pricing.taxableAmount || subtotal;
-  const totalGst = pricing.totalGst || 0;
-  const cgst = pricing.cgst || Math.floor(totalGst / 2);
-  const sgst = pricing.sgst || (totalGst - cgst);
-  const gstRate = pricing.gstRate || 18;
+  const totalGst = 0;
 
   // Payments & Ledger
   const payment = order.payment || {};
@@ -602,14 +599,9 @@ export function OrderDetailsPage({ setCurrentPage }) {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Taxable Base Value</span>
-                    <span className="font-semibold text-slate-800">₹{taxableAmount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="flex justify-between font-bold text-slate-800">
-                    <span>Total Tax (GST 18%)</span>
-                    <span className="text-slate-900">₹{totalGst.toLocaleString()}</span>
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between font-bold text-emerald-700">
+                    <span>Tax Status</span>
+                    <span className="uppercase tracking-wide text-[10.5px]">Inclusive of all taxes</span>
                   </div>
                 </div>
               </div>

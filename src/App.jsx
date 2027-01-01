@@ -11,10 +11,13 @@ import { HomePage } from './pages/HomePage'
 
 // Sub pages imports
 import { ProductsPage } from './pages/ProductsPage'
+import { GrowthPlansPage } from './pages/GrowthPlansPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { AboutPage } from './pages/AboutPage'
 import { ContactPage } from './pages/ContactPage'
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
+import { TermsConditionsPage } from './pages/TermsConditionsPage'
 import { TrackOrderPage } from './pages/TrackOrderPage'
 import { HelpCenterPage } from './pages/HelpCenterPage'
 import { BlogPage } from './pages/BlogPage'
@@ -201,10 +204,15 @@ function AppContent() {
             setCurrentPage={setCurrentPage}
           />
         )}
+        {currentPage === 'growth-plans' && <GrowthPlansPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'services' && <ServicesPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'templates' && <TemplatesPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'about' && <AboutPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'contact' && <ContactPage setCurrentPage={setCurrentPage} />}
+        {currentPage === 'privacy-policy' && <PrivacyPolicyPage setCurrentPage={setCurrentPage} />}
+        {(currentPage === 'terms-conditions' || currentPage === 'terms-and-conditions') && (
+          <TermsConditionsPage setCurrentPage={setCurrentPage} />
+        )}
         {currentPage === 'track' && <TrackOrderPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'help' && <HelpCenterPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'blog' && <BlogPage setCurrentPage={setCurrentPage} />}

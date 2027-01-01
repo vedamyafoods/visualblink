@@ -35,6 +35,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /instagram_reels/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /homepage_categories/{document=**} {
       allow read: if true;
       allow write: if isAdmin();

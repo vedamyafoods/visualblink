@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useRef } from 'react'
-import { animate, useInView } from 'framer-motion'
+import { animate, motion, useInView } from 'framer-motion'
 import { subscribeToHomepageStats } from '../../services/firebase'
 
 
@@ -96,17 +96,43 @@ export function StatsBanner() {
   return (
 
     <section className="
-      py-9 sm:py-12 lg:py-16
+      py-12 sm:py-14 lg:py-16
       bg-[#07152F]
       text-white
       font-sans
       border-y border-slate-800
+      relative overflow-hidden
     ">
+      <div className="absolute -top-24 left-1/4 w-96 h-96 bg-[#025afc]/15 rounded-full blur-[110px] pointer-events-none" />
+      <div className="absolute -bottom-24 right-1/4 w-96 h-96 bg-[#6a32f0]/15 rounded-full blur-[110px] pointer-events-none" />
 
       <div className="
         max-w-[1440px] mx-auto
         px-3 sm:px-5 lg:px-6
+        relative z-10
       ">
+
+        {/* Centered Header Matching Shop by Category */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col items-center text-center mb-8 sm:mb-9"
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[#05defd] text-[14px] font-bold tracking-widest uppercase">
+              OUR IMPACT
+            </span>
+            <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] rounded-full" />
+          </div>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+            Trusted Across <span className="text-gradient">India</span>
+          </h2>
+          <p className="text-slate-300 text-sm sm:text-[15px] mt-2">
+            Delivering consistent print precision and timely service at scale
+          </p>
+        </motion.div>
 
         {/* STATS GRID */}
 
@@ -120,9 +146,13 @@ export function StatsBanner() {
 
           {statsList.map((st, i) => (
 
-            <div
+            <motion.div
               key={st.label}
-
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              whileHover={{ scale: 1.05 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.08, duration: 0.4 }}
               className="
                 flex flex-col
                 items-center justify-center
@@ -133,6 +163,7 @@ export function StatsBanner() {
                 sm:px-4
                 sm:py-7
                 lg:py-2
+                cursor-default
               "
             >
 
@@ -176,7 +207,7 @@ export function StatsBanner() {
 
               </div>
 
-            </div>
+            </motion.div>
 
           ))}
 

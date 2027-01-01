@@ -8,7 +8,7 @@
 
 export const MERCHANT_STATE = 'Madhya Pradesh';
 export const MERCHANT_GSTIN = '23AVCPL5031D1Z6';
-export const DEFAULT_GST_RATE = 18; // 18% standard GST rate for commercial printing
+export const DEFAULT_GST_RATE = 0; // All displayed prices are inclusive of all taxes
 
 /**
  * Normalizes state names for comparison
@@ -55,7 +55,7 @@ export function calculateGstBreakdown({
   customerState = '',
   merchantState = MERCHANT_STATE
 }) {
-  const effectiveGstRate = Number.isFinite(Number(gstRate)) ? Number(gstRate) : DEFAULT_GST_RATE;
+  const effectiveGstRate = 0; // No extra GST surcharge added; prices are inclusive of all taxes
   const intraState = isIntraStateTransaction(customerState, merchantState);
 
   // Convert all money values to integer paise (1 Rupee = 100 paise)

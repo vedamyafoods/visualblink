@@ -393,6 +393,15 @@ export function Navbar({ currentPage, setCurrentPage }) {
       return
     }
 
+    if (
+      catData.navSlot === 'highlight' ||
+      catId === 'social-media-marketing' ||
+      (catName || '').toLowerCase().includes('growth studio')
+    ) {
+      handleLinkClick('growth-plans')
+      return
+    }
+
     handleLinkClick(
       'products',
       {
@@ -411,7 +420,8 @@ export function Navbar({ currentPage, setCurrentPage }) {
         menu: srv.menu,
         submenu: srv.submenu,
         category: srv.category,
-        subcategory: srv.subcategory
+        subcategory: srv.subcategory,
+        view: 'social'
       },
       '#catalog'
     )
@@ -781,7 +791,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
             gap-1.5 sm:gap-2 shrink-0
           ">
 
-            {/* WhatsApp Consultation */}
+            {/* WhatsApp Consultation with Attention Popup Animation */}
 
             <button
               type="button"
@@ -791,23 +801,28 @@ export function Navbar({ currentPage, setCurrentPage }) {
                 )
               }
               className="
+                animate-designer-bounce relative overflow-hidden group
                 bg-[#18b865] hover:bg-[#149e56]
                 text-white inline-flex items-center justify-center
                 gap-1 sm:gap-1.5 font-bold
                 text-[11px] sm:text-[12px] xl:text-[12.5px]
-                px-2.5 py-1.5 sm:px-3 sm:py-2 xl:px-3.5
-                rounded-full shadow-sm hover:shadow-md
+                px-2.5 py-1.5 sm:px-3.5 sm:py-2 xl:px-4
+                rounded-full shadow-sm hover:shadow-lg
                 cursor-pointer border-none transition-all shrink-0
               "
               title="Get Free Consultation on WhatsApp"
             >
+              <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-btn-sheen" />
 
-              <FaWhatsapp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="relative flex items-center justify-center shrink-0">
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-white animate-ping opacity-80" />
+                <FaWhatsapp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 relative z-10" />
+              </span>
 
-              <span className="sm:hidden whitespace-nowrap">
+              <span className="sm:hidden whitespace-nowrap relative z-10">
                 Designer
               </span>
-              <span className="hidden sm:inline whitespace-nowrap">
+              <span className="hidden sm:inline whitespace-nowrap relative z-10">
                 Need a Designer ?
               </span>
 
@@ -1519,7 +1534,9 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     type="button"
                     onClick={() => {
 
-                      if (subItems.length > 0) {
+                      if (catData.navSlot === 'highlight') {
+                        handleCategoryClick(catData)
+                      } else if (subItems.length > 0) {
                         setOpenMobileSubcat(
                           isOpen ? null : catName
                         )

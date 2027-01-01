@@ -5,7 +5,7 @@ import { Industries } from '../Components/sections/Industries'
 import { WhyChooseUs } from '../Components/sections/WhyChooseUs'
 import { HowItWorks } from '../Components/sections/HowItWorks'
 import { StatsBanner } from '../Components/sections/StatsBanner'
-import { DiscountCTA } from '../Components/sections/DiscountCTA'
+import { InstagramReelsSection } from '../Components/sections/InstagramReelsSection'
 import { Testimonials } from '../Components/sections/Testimonials'
 import { LatestBlog } from '../Components/sections/LatestBlog'
 
@@ -47,9 +47,9 @@ export function HomePage({ setCurrentPage }) {
         <StatsBanner />
       </section>
 
-      {/* 8. Promotional Offer Banner — 20% OFF Promo panel */}
-      <section id="cta">
-        <DiscountCTA setCurrentPage={setCurrentPage} />
+      {/* 8. Moments That Inspire Us — Instagram Reels Showcase */}
+      <section id="instagram-reels">
+        <InstagramReelsSection />
       </section>
 
       {/* 9. Testimonials — What Our Customers Say */}

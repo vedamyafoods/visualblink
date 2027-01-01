@@ -62,26 +62,19 @@ export const PricingEngineManager = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-        {/* GST Settings Card */}
+        {/* All-Inclusive Tax Mode Card */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold text-sm border-b border-slate-100 pb-3">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Global GST Config (India Tax)
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Tax Transparency Policy
           </div>
 
           <div className="space-y-3 text-[14px]">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Default Goods & Services Tax Rate (%)</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  value={pricingRules.globalGstPercent}
-                  onChange={(e) => setPricingRules({ ...pricingRules, globalGstPercent: parseFloat(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-blue-500"
-                />
-                <span className="font-bold text-slate-500">% GST</span>
-              </div>
-              <p className="text-[14px] text-slate-500 mt-1">Applied automatically to subtotal as Total Tax (GST 18%).</p>
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs uppercase tracking-wide text-center">
+              ✓ All Prices Inclusive of All Taxes
             </div>
+            <p className="text-[13px] text-slate-500">
+              Extra GST surcharges are disabled storewide. Customers see final all-inclusive totals at checkout.
+            </p>
           </div>
         </div>
 

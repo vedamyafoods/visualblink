@@ -37,25 +37,35 @@ export function Testimonials() {
   // Render
 
   return (
-    <section className="py-12 sm:py-16 bg-white font-sans border-b border-[#E2E8F0]">
+    <section className="py-12 sm:py-14 lg:py-16 bg-white font-sans border-b border-[#E2E8F0]">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
 
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-          <div>
+        {/* Centered Header Matching Shop by Category */}
+        <div className="relative mb-8 sm:mb-9">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center text-center"
+          >
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[#025afc] text-[14px] font-bold tracking-widest uppercase">
                 OUR CUSTOMERS
               </span>
-              <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] inline-block rounded-full" />
+              <span className="h-[2px] w-8 bg-gradient-to-r from-[#05defd] to-[#6a32f0] rounded-full" />
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-tight">
               What Our <span className="text-gradient">Customers Say</span>
             </h2>
-          </div>
 
-          <button className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#025afc] hover:text-[#6a32f0] transition-colors border-none bg-transparent cursor-pointer group shrink-0">
+            <p className="text-slate-500 text-sm sm:text-[15px] mt-2">
+              Real feedback from businesses and creators who print with us
+            </p>
+          </motion.div>
+
+          <button className="hidden sm:flex absolute right-0 top-3 items-center gap-1.5 text-[14px] font-bold text-[#025afc] hover:text-[#6a32f0] transition-colors border-none bg-transparent cursor-pointer group">
             <span>View All Reviews</span>
             <FiArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
           </button>
@@ -66,11 +76,12 @@ export function Testimonials() {
           {reviews.map((r, i) => (
             <motion.div
               key={r.name}
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
+              whileHover={{ y: -6, scale: 1.01 }}
               viewport={{ once: true }}
-              transition={{ delay: i * 0.06, duration: 0.35 }}
-              className="bg-[#F9FAFB] rounded-2xl p-6 border border-slate-200 shadow-2xs hover:shadow-md hover:border-[#025afc]/40 transition-all duration-300 flex flex-col justify-between"
+              transition={{ delay: i * 0.08, duration: 0.35 }}
+              className="bg-[#F9FAFB] rounded-2xl p-6 border border-slate-200 shadow-2xs hover:shadow-lg hover:border-[#025afc]/40 transition-all duration-300 flex flex-col justify-between"
             >
               <div>
                 {/* 5 Stars */}
