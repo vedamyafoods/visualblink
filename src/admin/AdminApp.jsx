@@ -11,6 +11,8 @@ import { ProductCatalogManager } from './components/catalog/ProductCatalogManage
 import { SocialMediaServicesManager } from './components/social_media/SocialMediaServicesManager';
 import { GrowthPlansManager } from './components/growth/GrowthPlansManager';
 import { InstagramReelsManager } from './components/reels/InstagramReelsManager';
+import { OurWorksManager } from './components/works/OurWorksManager';
+import { BlogsManager } from './components/homepage/BlogsManager';
 import { TemplatesManager } from './components/templates/TemplatesManager';
 import { PrintOptionsMatrixManager } from './components/catalog/PrintOptionsMatrixManager';
 import { CategoryManager } from './components/catalog/CategoryManager';
@@ -82,6 +84,10 @@ const AdminContent = ({ onSwitchToWebsite }) => {
         return <GrowthPlansManager />;
       case 'instagram_reels':
         return <InstagramReelsManager />;
+      case 'our_works':
+        return <OurWorksManager />;
+      case 'blogs':
+        return <BlogsManager />;
       case 'templates':
         return <TemplatesManager />;
       case 'category_manager':

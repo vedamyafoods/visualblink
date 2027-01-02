@@ -23,7 +23,9 @@ import {
   CreditCard,
   Share2,
   FileCode,
-  Video
+  Video,
+  BookOpen,
+  Images
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -95,6 +97,20 @@ export const AdminSidebar = ({ onSwitchToWebsite, isMobileOpen, onCloseMobileSid
           icon: Video,
           badge: 'Homepage',
           badgeColor: 'bg-gradient-to-r from-pink-600 to-purple-600 text-white'
+        },
+        {
+          id: 'our_works',
+          label: 'Our Works Gallery',
+          icon: Images,
+          badge: 'Portfolio',
+          badgeColor: 'bg-gradient-to-r from-[#025afc] to-cyan-500 text-white'
+        },
+        {
+          id: 'blogs',
+          label: 'Blogs & Articles',
+          icon: BookOpen,
+          badge: 'SEO',
+          badgeColor: 'bg-indigo-600 text-white'
         },
         {
           id: 'templates',

@@ -6,6 +6,7 @@ import { WhyChooseUs } from '../Components/sections/WhyChooseUs'
 import { HowItWorks } from '../Components/sections/HowItWorks'
 import { StatsBanner } from '../Components/sections/StatsBanner'
 import { InstagramReelsSection } from '../Components/sections/InstagramReelsSection'
+import { OurWorksSection } from '../Components/sections/OurWorksSection'
 import { Testimonials } from '../Components/sections/Testimonials'
 import { LatestBlog } from '../Components/sections/LatestBlog'
 
@@ -50,6 +51,11 @@ export function HomePage({ setCurrentPage }) {
       {/* 8. Moments That Inspire Us — Instagram Reels Showcase */}
       <section id="instagram-reels">
         <InstagramReelsSection />
+      </section>
+
+      {/* 8.5. Showcase of Our Works — Dynamic Auto-Gliding Photo Track */}
+      <section id="our-works">
+        <OurWorksSection setCurrentPage={setCurrentPage} />
       </section>
 
       {/* 9. Testimonials — What Our Customers Say */}

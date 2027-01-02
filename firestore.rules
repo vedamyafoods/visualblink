@@ -60,6 +60,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /our_works/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /newsletter_subscribers/{document=**} {
       allow create: if true;
       allow read, update, delete: if isAdmin();

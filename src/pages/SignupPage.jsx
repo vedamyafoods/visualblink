@@ -57,7 +57,7 @@ export function SignupPage({ setCurrentPage }) {
       if (setCurrentPage) {
         setCurrentPage('verify-otp');
       } else {
-        window.location.search = '?page=verify-otp';
+        window.location.pathname = '/verify-otp';
       }
     } catch (err) {
       console.error(err);
@@ -97,7 +97,7 @@ export function SignupPage({ setCurrentPage }) {
       if (setCurrentPage) {
         setCurrentPage('verify-otp');
       } else {
-        window.location.search = '?page=verify-otp';
+        window.location.pathname = '/verify-otp';
       }
     } catch (err) {
       console.error(err);

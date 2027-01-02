@@ -29,18 +29,21 @@ export function LatestBlog({ setCurrentPage }) {
 
   const defaultPosts = [
     {
+      slug: '5-creative-business-card-ideas-that-stand-out',
       title: '5 Creative Business Card Ideas That Stand Out',
       category: 'Design Tips',
       date: 'Mar 12, 2024',
       img: 'https://images.unsplash.com/photo-1612831819695-7e71f5ccf16c?auto=format&fit=crop&q=80&w=900',
     },
     {
+      slug: 'how-custom-packaging-can-boost-your-brand',
       title: 'How Custom Packaging Can Boost Your Brand',
       category: 'Business Growth',
       date: 'Mar 8, 2024',
       img: 'https://images.unsplash.com/photo-1586953208448-b95a79798f07?auto=format&fit=crop&q=80&w=900',
     },
     {
+      slug: 'complete-guide-to-choosing-right-paper-for-prints',
       title: 'A Complete Guide to Choosing the Right Paper for Your Prints',
       category: 'Print Guides',
       date: 'Feb 28, 2024',
@@ -74,10 +77,14 @@ export function LatestBlog({ setCurrentPage }) {
   // NAVIGATION
   // ==========================================
 
-  const handleLink = () => {
+  const handleLink = (slug = '') => {
 
     if (typeof setCurrentPage === 'function') {
-      setCurrentPage('blog')
+      if (slug) {
+        setCurrentPage('blog', { slug })
+      } else {
+        setCurrentPage('blog')
+      }
     }
 
     window.scrollTo({
@@ -286,7 +293,7 @@ export function LatestBlog({ setCurrentPage }) {
 
           <button
 
-            onClick={handleLink}
+            onClick={() => handleLink()}
 
             className="
               hidden
@@ -470,7 +477,7 @@ export function LatestBlog({ setCurrentPage }) {
                 duration: 0.35
               }}
 
-              onClick={handleLink}
+              onClick={() => handleLink(post.slug || '')}
 
               className="
                 group
@@ -621,7 +628,7 @@ export function LatestBlog({ setCurrentPage }) {
 
                 {/* DESCRIPTION - OPTIONAL */}
 
-                {post.description && (
+                {(post.description || post.desc || post.summary) && (
 
                   <p className="
                     text-[13px]
@@ -631,7 +638,7 @@ export function LatestBlog({ setCurrentPage }) {
                     line-clamp-2
                   ">
 
-                    {post.description}
+                    {post.description || post.desc || post.summary}
 
                   </p>
 

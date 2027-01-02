@@ -122,13 +122,13 @@ export function AccountPage({ setCurrentPage }) {
       if (setCurrentPage) {
         setCurrentPage('verify-otp');
       } else {
-        window.location.search = '?page=verify-otp';
+        window.location.pathname = '/verify-otp';
       }
     } else if (!currentUser) {
       if (setCurrentPage) {
         setCurrentPage('login');
       } else {
-        window.location.search = '?page=login';
+        window.location.pathname = '/login';
       }
     }
   }, [currentUser, otpSessionVerified, setCurrentPage]);

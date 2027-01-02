@@ -27,7 +27,8 @@ import {
   FiFilm,
   FiGlobe,
   FiMessageCircle,
-  FiLayout
+  FiLayout,
+  FiImage
 } from 'react-icons/fi'
 
 import {
@@ -48,6 +49,7 @@ import {
 } from '../../services/firebase'
 
 import { BRANDING } from '../../config/branding'
+import { parseLocationRoute, createSeoSlug } from '../../utils/seoRouting'
 import { openWhatsApp } from '../../utils/whatsapp'
 
 
@@ -315,6 +317,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
 
   // NEW: Popular Services Dropdown State
   const [popularServicesOpen, setPopularServicesOpen] = useState(false)
+  const [activeRoute, setActiveRoute] = useState(() => parseLocationRoute(window.location))
 
   const closeTimeoutRef = useRef(null)
   const headerRef = useRef(null)
@@ -350,19 +353,27 @@ export function Navbar({ currentPage, setCurrentPage }) {
   }, [])
 
 
-  // ================= SCROLL DETECTION =================
+  // ================= SCROLL & ROUTE SYNC =================
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20)
     }
 
+    const syncRoute = () => {
+      setActiveRoute(parseLocationRoute(window.location))
+    }
+
     window.addEventListener('scroll', handleScroll, {
       passive: true
     })
+    window.addEventListener('popstate', syncRoute)
+    window.addEventListener('urlchange', syncRoute)
 
     return () => {
       window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('popstate', syncRoute)
+      window.removeEventListener('urlchange', syncRoute)
     }
   }, [])
 
@@ -524,6 +535,44 @@ export function Navbar({ currentPage, setCurrentPage }) {
   const templatesNavLabel = headerNavConfig?.templatesLabel || 'Templates'
   const moreNavLabel = headerNavConfig?.moreLabel || '& More'
 
+  const activeMenuSlug = createSeoSlug(activeRoute?.menu || activeRoute?.category || '')
+  const activeSubSlug = createSeoSlug(activeRoute?.subcategory || activeRoute?.submenu || '')
+
+  const isPopularServiceActive = (srv) => {
+    if (activeRoute?.page !== 'products') return false
+    const targetSub = createSeoSlug(srv?.subcategory || srv?.submenu || srv?.id || '')
+    return Boolean(targetSub && activeSubSlug && targetSub === activeSubSlug)
+  }
+
+  const isCatActive = (catData) => {
+    if (!catData) return false
+    const catIdSlug = createSeoSlug(catData.id || '')
+    const catTitleSlug = createSeoSlug(catData.categoryQuery || catData.title || '')
+    if (
+      catData.navSlot === 'highlight' ||
+      catIdSlug === 'social-media-marketing' ||
+      catTitleSlug.includes('growth-studio')
+    ) {
+      return activeRoute?.page === 'growth-plans'
+    }
+    if (activeRoute?.page !== 'products' || activeRoute?.view === 'social') return false
+    if (!activeMenuSlug || activeMenuSlug === 'all') return false
+    return (
+      activeMenuSlug === catIdSlug ||
+      activeMenuSlug === catTitleSlug ||
+      createSeoSlug(activeRoute?.category || '') === catTitleSlug
+    )
+  }
+
+  const isSubItemActive = (catData, sub) => {
+    if (!isCatActive(catData)) return false
+    const sId = createSeoSlug(sub?.id || '')
+    const sName = createSeoSlug(sub?.name || '')
+    return Boolean(activeSubSlug && (activeSubSlug === sId || activeSubSlug === sName))
+  }
+
+  const isMoreActive = moreNavCats.some((c) => isCatActive(c))
+
 
   // ================= RENDER =================
 
@@ -614,6 +663,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   !hoveredDropdown?.isMoreMenu &&
                   hoveredDropdown?.catData?.id === catData.id &&
                   hoveredDropdown?.catData?.title === catName
+                const isActive = isCatActive(catData)
 
                 return (
                   <button
@@ -624,51 +674,56 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     }
                     onClick={() => handleCategoryClick(catData)}
                     className={`
-                      group flex flex-col items-center justify-center
+                      group relative flex flex-col items-center justify-center
                       gap-1 px-2 xl:px-2.5 py-1.5
                       rounded-xl transition-all
-                      border-none bg-transparent cursor-pointer shrink-0
-                      ${isHovered
-                        ? 'bg-blue-50/70'
-                        : 'hover:bg-slate-50'
+                      border-none cursor-pointer shrink-0
+                      ${isActive
+                        ? 'bg-blue-50/90 ring-1 ring-[#025afc]/30 shadow-2xs'
+                        : isHovered
+                          ? 'bg-blue-50/70'
+                          : 'bg-transparent hover:bg-slate-50'
                       }
                     `}
                   >
 
                     <span className={`
                       w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl
-                      ${bg} ${text}
+                      ${isActive ? 'bg-[#025afc] text-white shadow-sm' : `${bg} ${text} shadow-2xs`}
                       flex items-center justify-center
                       transition-transform group-hover:scale-105
-                      shadow-2xs
                     `}>
                       <Icon className="w-4 h-4" />
                     </span>
 
-                    <span className="
+                    <span className={`
                       flex items-center gap-0.5
                       text-[11.5px] xl:text-[12.5px]
-                      font-bold text-slate-800
-                      group-hover:text-[#025afc]
+                      font-bold
                       leading-tight text-center whitespace-nowrap
-                    ">
+                      ${isActive ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}
+                    `}>
 
                       <span>{catName}</span>
 
                       {subItems.length > 0 && (
                         <FiChevronDown
                           className={`
-                            w-3.5 h-3.5 text-slate-400 shrink-0
+                            w-3.5 h-3.5 shrink-0
                             transition-transform
-                            ${isHovered
+                            ${isHovered || isActive
                               ? 'rotate-180 text-[#025afc]'
-                              : ''
+                              : 'text-slate-400'
                             }
                           `}
                         />
                       )}
 
                     </span>
+
+                    {isActive && (
+                      <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-gradient-to-r from-[#05defd] via-[#025afc] to-[#6a32f0]" />
+                    )}
 
                   </button>
                 )
@@ -680,12 +735,12 @@ export function Navbar({ currentPage, setCurrentPage }) {
                   type="button"
                   onMouseEnter={() => setHoveredDropdown(null)}
                   onClick={() => handleLinkClick('templates')}
-                  className={`group flex flex-col items-center justify-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${currentPage === 'templates'
-                      ? 'bg-emerald-50/80'
+                  className={`group relative flex flex-col items-center justify-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${currentPage === 'templates'
+                      ? 'bg-emerald-50/90 ring-1 ring-emerald-500/35 shadow-2xs'
                       : 'bg-transparent hover:bg-slate-50'
                     }`}
                 >
-                  <span className="w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 flex items-center justify-center transition-transform shadow-2xs">
+                  <span className={`w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl group-hover:scale-105 flex items-center justify-center transition-transform ${currentPage === 'templates' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-600 shadow-2xs'}`}>
                     <FiLayout className="w-4 h-4" />
                   </span>
                   <span className={`flex items-center gap-1 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${currentPage === 'templates' ? 'text-emerald-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
@@ -694,8 +749,32 @@ export function Navbar({ currentPage, setCurrentPage }) {
                       CDR
                     </span>
                   </span>
+                  {currentPage === 'templates' && (
+                    <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-gradient-to-r from-emerald-400 to-teal-600" />
+                  )}
                 </button>
               )}
+
+              {/* 2.5. "Our Works" Portfolio Showcase Link */}
+              <button
+                type="button"
+                onMouseEnter={() => setHoveredDropdown(null)}
+                onClick={() => handleLinkClick('our-works')}
+                className={`group relative flex flex-col items-center justify-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition-all border-none cursor-pointer shrink-0 ${currentPage === 'our-works'
+                    ? 'bg-indigo-50/90 ring-1 ring-indigo-500/35 shadow-2xs'
+                    : 'bg-transparent hover:bg-slate-50'
+                  }`}
+              >
+                <span className={`w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl group-hover:scale-105 flex items-center justify-center transition-transform ${currentPage === 'our-works' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-indigo-50 text-indigo-600 shadow-2xs'}`}>
+                  <FiImage className="w-4 h-4" />
+                </span>
+                <span className={`flex items-center gap-1 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${currentPage === 'our-works' ? 'text-indigo-700' : 'text-slate-800 group-hover:text-indigo-600'}`}>
+                  <span>Our Works</span>
+                </span>
+                {currentPage === 'our-works' && (
+                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-gradient-to-r from-[#025afc] to-[#6a32f0]" />
+                )}
+              </button>
 
               {/* 3. "& More" Dropdown Trigger (Business Cards, Apparel, Gifts, Gift Sets, Corporate Gifting, etc.) */}
               {moreNavCats.length > 0 && (
@@ -716,31 +795,38 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     )
                   }
                   className={`
-                    group flex flex-col items-center justify-center
+                    group relative flex flex-col items-center justify-center
                     gap-1 px-2 xl:px-2.5 py-1.5
                     rounded-xl transition-all
                     border-none cursor-pointer shrink-0
-                    ${hoveredDropdown?.isMoreMenu
-                      ? 'bg-blue-50/80'
-                      : 'bg-transparent hover:bg-slate-50'
+                    ${isMoreActive
+                      ? 'bg-blue-50/90 ring-1 ring-[#025afc]/30 shadow-2xs'
+                      : hoveredDropdown?.isMoreMenu
+                        ? 'bg-blue-50/80'
+                        : 'bg-transparent hover:bg-slate-50'
                     }
                   `}
                 >
-                  <span className="w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-[#025afc] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
+                  <span className={`w-7.5 h-7.5 xl:w-8 xl:h-8 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${isMoreActive ? 'bg-[#025afc] text-white shadow-sm' : 'bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-[#025afc] shadow-2xs'}`}>
                     <FiGrid className="w-4 h-4" />
                   </span>
 
-                  <span className={`flex items-center gap-0.5 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${hoveredDropdown?.isMoreMenu ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
+                  <span className={`flex items-center gap-0.5 text-[11.5px] xl:text-[12.5px] font-bold leading-tight whitespace-nowrap ${isMoreActive || hoveredDropdown?.isMoreMenu ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
                     <span>{moreNavLabel}</span>
                     <FiChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${hoveredDropdown?.isMoreMenu ? 'rotate-180 text-[#025afc]' : 'text-slate-500'}`}
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${hoveredDropdown?.isMoreMenu || isMoreActive ? 'rotate-180 text-[#025afc]' : 'text-slate-500'}`}
                     />
                   </span>
+                  {isMoreActive && (
+                    <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-gradient-to-r from-[#05defd] via-[#025afc] to-[#6a32f0]" />
+                  )}
                 </button>
               )}
 
               {/* 4. Highlighted Standout Buttons Right After "& More" (e.g. Social Media Marketing) */}
-              {highlightedNavCats.map((hlCat, hIdx) => (
+              {highlightedNavCats.map((hlCat, hIdx) => {
+                const isHlActive = isCatActive(hlCat)
+                return (
                 <button
                   key={`${hlCat.id || hIdx}`}
                   type="button"
@@ -748,37 +834,40 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     handleItemMouseEnter(e, hlCat)
                   }
                   onClick={() => handleCategoryClick(hlCat)}
-                  className="
+                  className={`
                     group relative flex items-center gap-1.5 xl:gap-2
                     px-2.5 xl:px-3 py-1.5 ml-0.5
                     rounded-2xl
-                    bg-gradient-to-r from-[#025afc]/10 via-[#6a32f0]/10 to-pink-500/12
-                    hover:from-[#025afc] hover:via-[#6a32f0] hover:to-pink-500
-                    border border-[#6a32f0]/35 hover:border-transparent
-                    shadow-xs hover:shadow-md
                     transition-all duration-200 cursor-pointer shrink-0
-                  "
+                    ${isHlActive
+                      ? 'bg-gradient-to-r from-[#025afc] via-[#6a32f0] to-pink-500 border border-transparent ring-2 ring-[#6a32f0]/35 shadow-md'
+                      : 'bg-gradient-to-r from-[#025afc]/10 via-[#6a32f0]/10 to-pink-500/12 hover:from-[#025afc] hover:via-[#6a32f0] hover:to-pink-500 border border-[#6a32f0]/35 hover:border-transparent shadow-xs hover:shadow-md'
+                    }
+                  `}
                 >
-                  <span className="
+                  <span className={`
                     w-6.5 h-6.5 xl:w-7 xl:h-7 rounded-xl
-                    bg-gradient-to-br from-[#025afc] via-[#6a32f0] to-pink-500
-                    group-hover:bg-white/20
                     text-white
                     flex items-center justify-center shrink-0 shadow-xs
-                  ">
+                    ${isHlActive
+                      ? 'bg-white/20'
+                      : 'bg-gradient-to-br from-[#025afc] via-[#6a32f0] to-pink-500 group-hover:bg-white/20'
+                    }
+                  `}>
                     <FiTrendingUp className="w-3.5 h-3.5" />
                   </span>
 
                   <div className="text-left leading-tight">
-                    <span className="block text-[11.5px] xl:text-[12.5px] font-extrabold tracking-tight text-[#4c1d95] group-hover:text-white whitespace-nowrap">
+                    <span className={`block text-[11.5px] xl:text-[12.5px] font-extrabold tracking-tight whitespace-nowrap ${isHlActive ? 'text-white' : 'text-[#4c1d95] group-hover:text-white'}`}>
                       {hlCat.title}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[9px] xl:text-[9.5px] font-extrabold uppercase tracking-wider text-pink-600 group-hover:text-white/90 whitespace-nowrap">
+                    <span className={`inline-flex items-center gap-1 text-[9px] xl:text-[9.5px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isHlActive ? 'text-white/95' : 'text-pink-600 group-hover:text-white/90'}`}>
                       <FiZap className="w-2.5 h-2.5 fill-current" /> {hlCat.highlightTag || hlCat.badge || 'Growth Studio'}
                     </span>
                   </div>
                 </button>
-              ))}
+                )
+              })}
 
             </div>
           </nav>
@@ -1007,21 +1096,22 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     const { Icon, bg, text } = getCategoryVisual(extraCat)
                     const extraSubItems = extraCat.items || []
                     const catId = extraCat.id || createSlug(extraCat.title)
+                    const isExtraCatActive = isCatActive(extraCat)
 
                     return (
                       <div
                         key={catId || cIdx}
-                        className="rounded-xl border border-slate-100 hover:border-blue-200 bg-slate-50/50 hover:bg-blue-50/40 p-2.5 transition-colors space-y-1.5"
+                        className={`rounded-xl border p-2.5 transition-colors space-y-1.5 ${isExtraCatActive ? 'border-[#025afc] bg-blue-50/70 ring-1 ring-[#025afc]/25' : 'border-slate-100 hover:border-blue-200 bg-slate-50/50 hover:bg-blue-50/40'}`}
                       >
                         <button
                           type="button"
                           onClick={() => handleCategoryClick(extraCat)}
                           className="w-full flex items-center gap-2 text-left bg-transparent border-none p-0 cursor-pointer group"
                         >
-                          <span className={`w-7 h-7 rounded-lg ${bg} ${text} flex items-center justify-center shrink-0`}>
+                          <span className={`w-7 h-7 rounded-lg ${isExtraCatActive ? 'bg-[#025afc] text-white' : `${bg} ${text}`} flex items-center justify-center shrink-0`}>
                             <Icon className="w-3.5 h-3.5" />
                           </span>
-                          <span className="text-[12.5px] font-bold text-slate-800 group-hover:text-[#025afc] truncate">
+                          <span className={`text-[12.5px] font-bold truncate ${isExtraCatActive ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}`}>
                             {extraCat.title}
                           </span>
                         </button>
@@ -1030,6 +1120,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                           <div className="flex flex-wrap gap-1 pl-9">
                             {extraSubItems.slice(0, 3).map((sub, sIdx) => {
                               const subId = sub.id || createSlug(sub.name)
+                              const subActive = isSubItemActive(extraCat, sub)
                               return (
                                 <button
                                   key={subId || sIdx}
@@ -1046,7 +1137,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                                       '#catalog'
                                     )
                                   }
-                                  className="text-[10.5px] font-semibold text-slate-500 hover:text-[#025afc] bg-white border border-slate-200/80 hover:border-blue-300 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors"
+                                  className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md cursor-pointer transition-colors ${subActive ? 'bg-[#025afc] text-white border border-[#025afc] shadow-2xs' : 'text-slate-500 hover:text-[#025afc] bg-white border border-slate-200/80 hover:border-blue-300'}`}
                                 >
                                   {sub.name}
                                 </button>
@@ -1087,6 +1178,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                     createSlug(hoveredDropdown.catData.title)
 
                   const subId = sub.id || createSlug(sub.name)
+                  const subActive = isSubItemActive(hoveredDropdown.catData, sub)
 
                   return (
                     <button
@@ -1106,19 +1198,26 @@ export function Navbar({ currentPage, setCurrentPage }) {
                           '#catalog'
                         )
                       }
-                      className="
+                      className={`
                       block w-full text-left
                       px-3 py-2 rounded-xl
-                      hover:bg-blue-50/70 transition-colors
-                      border-none bg-transparent cursor-pointer group
-                    "
+                      transition-colors
+                      cursor-pointer group
+                      ${subActive
+                        ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border border-[#025afc]/35 shadow-2xs'
+                        : 'border border-transparent hover:bg-blue-50/70 bg-transparent'
+                      }
+                    `}
                     >
 
-                      <span className="
-                      block text-[13px] font-bold
-                      text-slate-800 group-hover:text-[#025afc]
-                    ">
-                        {sub.name}
+                      <span className={`
+                      flex items-center justify-between text-[13px] font-bold
+                      ${subActive ? 'text-[#025afc]' : 'text-slate-800 group-hover:text-[#025afc]'}
+                    `}>
+                        <span>{sub.name}</span>
+                        {subActive && (
+                          <span className="w-2 h-2 rounded-full bg-gradient-to-r from-[#05defd] to-[#6a32f0] shrink-0" />
+                        )}
                       </span>
 
                       {sub.tag && (
@@ -1225,6 +1324,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                 {POPULAR_SERVICES.map((srv) => {
 
                   const SrvIcon = srv.Icon
+                  const isSrvActive = isPopularServiceActive(srv)
 
                   return (
                     <button
@@ -1233,34 +1333,29 @@ export function Navbar({ currentPage, setCurrentPage }) {
                       onClick={() =>
                         handlePopularServiceClick(srv)
                       }
-                      className="
-                        inline-flex items-center gap-1.5
-                        px-2.5 py-1
-                        rounded-full
-                        bg-white hover:bg-blue-50
-                        border border-slate-200/80
-                        hover:border-blue-200
-                        text-[11.5px] sm:text-[12px]
-                        font-bold text-slate-700
-                        hover:text-[#025afc]
-                        whitespace-nowrap
-                        shrink-0
-                        transition-all
-                        cursor-pointer
-                        shadow-2xs
-                      "
+                      className={
+                        isSrvActive
+                          ? 'p-[1.5px] rounded-full bg-gradient-to-r from-[#05defd] via-[#025afc] to-[#ec4899] shadow-sm cursor-pointer shrink-0 border-none transition-transform active:scale-95'
+                          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-200/80 hover:border-blue-200 text-[11.5px] sm:text-[12px] font-bold text-slate-700 hover:text-[#025afc] whitespace-nowrap shrink-0 transition-all cursor-pointer shadow-2xs'
+                      }
                     >
-
-                      <SrvIcon
-                        className={`
-                          w-3.5 h-3.5
-                          ${srv.iconColor}
-                          shrink-0
-                        `}
-                      />
-
-                      <span>{srv.label}</span>
-
+                      {isSrvActive ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-[3px] rounded-full bg-white text-[11.5px] sm:text-[12px] font-extrabold text-[#025afc] whitespace-nowrap">
+                          <SrvIcon className={`w-3.5 h-3.5 ${srv.iconColor} shrink-0`} />
+                          <span>{srv.label}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <SrvIcon
+                            className={`
+                              w-3.5 h-3.5
+                              ${srv.iconColor}
+                              shrink-0
+                            `}
+                          />
+                          <span>{srv.label}</span>
+                        </>
+                      )}
                     </button>
                   )
                 })}
@@ -1354,6 +1449,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
                 {POPULAR_SERVICES.map((srv) => {
 
                   const SrvIcon = srv.Icon
+                  const isSrvActive = isPopularServiceActive(srv)
 
                   return (
                     <button
@@ -1363,34 +1459,29 @@ export function Navbar({ currentPage, setCurrentPage }) {
                         setPopularServicesOpen(false)
                         handlePopularServiceClick(srv)
                       }}
-                      className="
-                        inline-flex items-center gap-2
-                        px-3 py-2
-                        rounded-xl
-                        bg-white
-                        border border-slate-200
-                        hover:border-blue-300
-                        hover:bg-blue-50
-                        text-[12px]
-                        font-bold
-                        text-slate-700
-                        hover:text-[#025afc]
-                        transition-all
-                        cursor-pointer
-                        shadow-2xs
-                      "
+                      className={
+                        isSrvActive
+                          ? 'p-[1.5px] rounded-xl bg-gradient-to-r from-[#05defd] via-[#025afc] to-[#ec4899] shadow-sm cursor-pointer border-none'
+                          : 'inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-[12px] font-bold text-slate-700 hover:text-[#025afc] transition-all cursor-pointer shadow-2xs'
+                      }
                     >
-
-                      <SrvIcon
-                        className={`
-                          w-4 h-4
-                          ${srv.iconColor}
-                          shrink-0
-                        `}
-                      />
-
-                      <span>{srv.label}</span>
-
+                      {isSrvActive ? (
+                        <span className="inline-flex items-center gap-2 px-3 py-[6px] rounded-[10.5px] bg-white text-[12px] font-extrabold text-[#025afc]">
+                          <SrvIcon className={`w-4 h-4 ${srv.iconColor} shrink-0`} />
+                          <span>{srv.label}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <SrvIcon
+                            className={`
+                              w-4 h-4
+                              ${srv.iconColor}
+                              shrink-0
+                            `}
+                          />
+                          <span>{srv.label}</span>
+                        </>
+                      )}
                     </button>
                   )
                 })}
@@ -1496,7 +1587,7 @@ export function Navbar({ currentPage, setCurrentPage }) {
               <button
                 type="button"
                 onClick={() => handleLinkClick('templates')}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-[13.5px] border border-emerald-200 cursor-pointer mb-1.5"
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-bold text-[13.5px] border cursor-pointer mb-1.5 ${currentPage === 'templates' ? 'bg-emerald-100 text-emerald-950 border-emerald-400 ring-1 ring-emerald-400' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'}`}
               >
                 <span className="flex items-center gap-2.5">
                   <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
@@ -1509,6 +1600,22 @@ export function Navbar({ currentPage, setCurrentPage }) {
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => handleLinkClick('our-works')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-bold text-[13.5px] border cursor-pointer mb-1.5 ${currentPage === 'our-works' ? 'bg-indigo-100 text-indigo-950 border-indigo-400 ring-1 ring-indigo-400' : 'bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 border-indigo-200'}`}
+            >
+              <span className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+                  <FiImage className="w-3.5 h-3.5" />
+                </span>
+                <span>Our Works</span>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold uppercase">
+                Gallery
+              </span>
+            </button>
 
             {liveMegamenuCats.map((catData, idx) => {
 

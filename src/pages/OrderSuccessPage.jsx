@@ -16,10 +16,10 @@ import {
 } from 'react-icons/fi';
 import { subscribeToOrderById } from '../services/firebase';
 import { InvoiceModal } from '../Components/orders/InvoiceModal';
+import { parseLocationRoute } from '../utils/seoRouting';
 
 export function OrderSuccessPage({ setCurrentPage, onNavigateHome, onNavigateOrders }) {
-  const getSearchParams = () => new URLSearchParams(window.location.search);
-  const orderId = getSearchParams().get('orderId') || 'PRT-100000';
+  const orderId = parseLocationRoute().orderId || 'PRT-100000';
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);

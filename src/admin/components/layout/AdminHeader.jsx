@@ -35,6 +35,8 @@ export const AdminHeader = ({ onOpenMobileSidebar }) => {
       case 'social_media': return 'Social Media & Digital Services';
       case 'growth_plans': return 'Growth Studio Plans & Packages';
       case 'instagram_reels': return 'Instagram Reels (Moments That Inspire Us)';
+      case 'our_works': return 'Our Works Interactive Photo Gallery';
+      case 'blogs': return 'Blogs & Articles Publishing Studio';
       case 'templates': return 'CDR & Print Templates Studio';
       case 'category_manager': return 'Categories & Subcategories Master';
       case 'homepage_customizer': return 'Homepage Studio & Navigation';

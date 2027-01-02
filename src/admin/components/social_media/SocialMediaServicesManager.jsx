@@ -22,7 +22,9 @@ import {
   X,
   ListChecks,
   MessageCircle,
-  Package
+  Package,
+  Globe,
+  RefreshCw
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
@@ -433,6 +435,7 @@ export const SocialMediaServicesManager = () => {
   const [cardSubName, setCardSubName] = useState('');
   const [catToast, setCatToast] = useState('');
   const [newHighlightText, setNewHighlightText] = useState('');
+  const [slugCustomEdited, setSlugCustomEdited] = useState(false);
 
   const effectiveSocialCategories = socialMediaCategories && socialMediaCategories.length > 0
     ? socialMediaCategories
@@ -467,6 +470,7 @@ export const SocialMediaServicesManager = () => {
       socialCategory: firstCat?.title || 'Social Media Design',
       socialSubcategory: firstCat?.items?.[0]?.name || ''
     });
+    setSlugCustomEdited(false);
     setShowInlineCat(false);
     setShowInlineSub(false);
     setShowInlineType(false);
@@ -505,6 +509,7 @@ export const SocialMediaServicesManager = () => {
       images: imgs,
       image: imgs[0] || srv.image || ''
     });
+    setSlugCustomEdited(Boolean(srv.slug));
     setShowInlineCat(false);
     setShowInlineSub(false);
     setShowInlineType(false);
@@ -1415,14 +1420,61 @@ export const SocialMediaServicesManager = () => {
                       type="text"
                       required
                       value={formData.title}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        title: e.target.value,
-                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-                      })}
+                      onChange={(e) => {
+                        const newTitle = e.target.value;
+                        setFormData((prev) => ({
+                          ...prev,
+                          title: newTitle,
+                          slug: slugCustomEdited ? prev.slug : createSlug(newTitle)
+                        }));
+                      }}
                       placeholder="e.g. Instagram Post Design / Monthly Social Media Marketing"
                       className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-purple-500 text-[14px]"
                     />
+                  </div>
+
+                  {/* Editable SEO Slug */}
+                  <div className="md:col-span-2">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="flex items-center gap-1.5 font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        <Globe className="w-3 h-3 text-purple-600" /> SEO Service URL Slug
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSlugCustomEdited(false);
+                          setFormData((prev) => ({ ...prev, slug: createSlug(prev.title) }));
+                        }}
+                        className="text-[11px] font-bold text-purple-600 hover:underline bg-transparent border-none p-0 cursor-pointer flex items-center gap-1"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Auto from Title
+                      </button>
+                    </div>
+                    <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden focus-within:border-purple-500">
+                      <span className="px-3 py-2.5 text-[11.5px] font-bold text-slate-400 border-r border-slate-200 select-none whitespace-nowrap">
+                        /product/
+                      </span>
+                      <input
+                        type="text"
+                        value={formData.slug || ''}
+                        onChange={(e) => {
+                          setSlugCustomEdited(true);
+                          const cleaned = e.target.value
+                            .toLowerCase()
+                            .replace(/[^a-z0-9-]+/g, '-')
+                            .replace(/^-+/, '');
+                          setFormData((prev) => ({ ...prev, slug: cleaned }));
+                        }}
+                        onBlur={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            slug: createSlug(prev.slug || prev.title)
+                          }))
+                        }
+                        placeholder="auto-generated-service-slug"
+                        className="w-full px-3 py-2.5 bg-white text-[13px] font-mono font-bold text-slate-900 focus:outline-none border-none"
+                      />
+                    </div>
                   </div>
 
                   <div>

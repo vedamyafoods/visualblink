@@ -20,10 +20,10 @@ import {
 } from 'react-icons/fi';
 import { subscribeToOrderById } from '../services/firebase';
 import { InvoiceModal } from '../Components/orders/InvoiceModal';
+import { parseLocationRoute } from '../utils/seoRouting';
 
 export function OrderDetailsPage({ setCurrentPage }) {
-  const getSearchParams = () => new URLSearchParams(window.location.search);
-  const orderId = getSearchParams().get('orderId') || getSearchParams().get('id') || '';
+  const orderId = parseLocationRoute().orderId || '';
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);

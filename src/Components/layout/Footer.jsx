@@ -106,6 +106,8 @@ export function Footer({ setCurrentPage }) {
             <ul className="space-y-2.5 text-[14px] font-semibold text-slate-500">
               <li><button onClick={() => handleLink('home')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Home</button></li>
               <li><button onClick={() => handleLink('products')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Products</button></li>
+              <li><button onClick={() => handleLink('our-works')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Our Works</button></li>
+              <li><button onClick={() => handleLink('blog')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Blog</button></li>
               <li><button onClick={() => handleLink('services')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Services</button></li>
               <li><button onClick={() => handleLink('about')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">About</button></li>
               <li><button onClick={() => handleLink('contact')} className="hover:text-[#025afc] transition-colors border-none bg-transparent cursor-pointer p-0">Contact</button></li>

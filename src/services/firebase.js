@@ -1672,23 +1672,88 @@ export const deleteHomepageTestimonial = async (id) => {
   }
 };
 
+const HOMEPAGE_BLOGS_LOCAL_KEY = 'visualblink_homepage_blogs';
+
 export const subscribeToHomepageBlogs = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(HOMEPAGE_BLOGS_LOCAL_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch { }
+    return null;
+  };
+
+  const cached = getLocal();
+  if (cached) onUpdate(cached);
+
+  const handleEvt = () => {
+    const next = getLocal();
+    if (next) onUpdate(next);
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('homepage_blogs_updated', handleEvt);
+  }
+
+  let unsub = () => { };
   try {
     const q = query(collection(db, 'homepage_blogs'));
-    return onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    unsub = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data() || {};
+        const fallbackSlug = (d.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        return {
+          ...d,
+          id: docSnap.id,
+          slug: d.slug || d.url || fallbackSlug || docSnap.id,
+          url: d.url || d.slug || fallbackSlug || docSnap.id
+        };
+      });
+      try {
+        if (data.length > 0) {
+          localStorage.setItem(HOMEPAGE_BLOGS_LOCAL_KEY, JSON.stringify(data));
+        }
+      } catch { }
       onUpdate(data);
-    }, () => onUpdate([]));
+    }, () => onUpdate(cached || []));
   } catch (err) {
-    onUpdate([]);
-    return () => { };
+    onUpdate(cached || []);
   }
+
+  return () => {
+    if (typeof unsub === 'function') unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('homepage_blogs_updated', handleEvt);
+    }
+  };
 };
 
 export const saveHomepageBlog = async (data) => {
+  const cleanSlug = (data.slug || data.url || data.title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const id = data.id || `blog_${Date.now()}`;
+  const payload = {
+    ...data,
+    id,
+    slug: cleanSlug || id,
+    url: cleanSlug || id
+  };
+
   try {
-    const id = data.id || Date.now().toString();
-    await setDoc(doc(db, 'homepage_blogs', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    const stored = JSON.parse(localStorage.getItem(HOMEPAGE_BLOGS_LOCAL_KEY) || '[]');
+    const arr = Array.isArray(stored) ? stored : [];
+    const idx = arr.findIndex((b) => b.id === id);
+    const next = idx >= 0 ? arr.map((b, i) => (i === idx ? payload : b)) : [payload, ...arr];
+    localStorage.setItem(HOMEPAGE_BLOGS_LOCAL_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('homepage_blogs_updated'));
+  } catch { }
+
+  try {
+    await setDoc(doc(db, 'homepage_blogs', id), { ...payload, updatedAt: serverTimestamp() }, { merge: true });
     return true;
   } catch (err) {
     return false;
@@ -1697,11 +1762,170 @@ export const saveHomepageBlog = async (data) => {
 
 export const deleteHomepageBlog = async (id) => {
   try {
+    const stored = JSON.parse(localStorage.getItem(HOMEPAGE_BLOGS_LOCAL_KEY) || '[]');
+    if (Array.isArray(stored)) {
+      localStorage.setItem(HOMEPAGE_BLOGS_LOCAL_KEY, JSON.stringify(stored.filter((b) => b.id !== id)));
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('homepage_blogs_updated'));
+    }
+  } catch { }
+  try {
     await deleteDoc(doc(db, 'homepage_blogs', id));
     return true;
   } catch (err) {
     return false;
   }
+};
+
+// ── Our Works Showcase Gallery (Dynamic Photos & Captions) ──
+const OUR_WORKS_LOCAL_KEY = 'visualblink_our_works';
+
+export const DEFAULT_OUR_WORKS = [
+  {
+    id: 'work_1',
+    image: 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80&w=1000',
+    title: 'Gold Foil & Embossed Visiting Cards',
+    category: 'Visiting Cards',
+    order: 10,
+    active: true,
+    isDefault: true
+  },
+  {
+    id: 'work_2',
+    image: 'https://images.unsplash.com/photo-1586953208448-b95a79798f07?auto=format&fit=crop&q=80&w=1000',
+    title: 'Custom Die-Cut Branded Packaging Boxes',
+    category: 'Packaging',
+    order: 20,
+    active: true,
+    isDefault: true
+  },
+  {
+    id: 'work_3',
+    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=1000',
+    title: 'Corporate Brochures & Lookbook Offset Print',
+    category: 'Brochures & Catalogs',
+    order: 30,
+    active: true,
+    isDefault: true
+  },
+  {
+    id: 'work_4',
+    image: 'https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&q=80&w=1000',
+    title: 'Roll Stickers & Waterproof Product Labels',
+    category: 'Stickers & Labels',
+    order: 40,
+    active: true,
+    isDefault: true
+  },
+  {
+    id: 'work_5',
+    image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&q=80&w=1000',
+    title: 'Luxury Wedding Cards & Welcome Kit Prints',
+    category: 'Invitations & Kits',
+    order: 50,
+    active: true,
+    isDefault: true
+  },
+  {
+    id: 'work_6',
+    image: 'https://images.unsplash.com/photo-1586717791821-3f44a563fa4c?auto=format&fit=crop&q=80&w=1000',
+    title: 'Branded Office Stationery & Letterheads',
+    category: 'Corporate Stationery',
+    order: 60,
+    active: true,
+    isDefault: true
+  }
+];
+
+export const subscribeToOurWorks = (onUpdate) => {
+  const getLocal = () => {
+    try {
+      const stored = localStorage.getItem(OUR_WORKS_LOCAL_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch { }
+    return DEFAULT_OUR_WORKS;
+  };
+
+  onUpdate(getLocal());
+
+  const handleEvt = () => onUpdate(getLocal());
+  if (typeof window !== 'undefined') {
+    window.addEventListener('our_works_updated', handleEvt);
+  }
+
+  let unsub = () => { };
+  try {
+    unsub = onSnapshot(
+      collection(db, 'our_works'),
+      (snapshot) => {
+        if (snapshot.empty) {
+          onUpdate(DEFAULT_OUR_WORKS);
+        } else {
+          const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          try {
+            localStorage.setItem(OUR_WORKS_LOCAL_KEY, JSON.stringify(list));
+          } catch { }
+          onUpdate(list);
+        }
+      },
+      () => onUpdate(getLocal())
+    );
+  } catch {
+    onUpdate(getLocal());
+  }
+
+  return () => {
+    if (typeof unsub === 'function') unsub();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('our_works_updated', handleEvt);
+    }
+  };
+};
+
+export const addOurWorkItem = async (data) => {
+  const payload = {
+    image: (data.image || '').trim(),
+    title: (data.title || '').trim(),
+    category: (data.category || 'Featured Print').trim(),
+    order: Number(data.order) || Date.now(),
+    active: data.active !== false
+  };
+  const docRef = await addDoc(collection(db, 'our_works'), {
+    ...payload,
+    createdAt: serverTimestamp()
+  });
+  try {
+    const cur = JSON.parse(localStorage.getItem(OUR_WORKS_LOCAL_KEY) || '[]');
+    const next = [...(Array.isArray(cur) ? cur : []), { id: docRef.id, ...payload }];
+    next.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    localStorage.setItem(OUR_WORKS_LOCAL_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('our_works_updated'));
+  } catch { }
+  return docRef.id;
+};
+
+export const updateOurWorkItem = async (id, data) => {
+  const { isDefault, ...rest } = data || {};
+  await updateDoc(doc(db, 'our_works', String(id)), {
+    ...rest,
+    updatedAt: serverTimestamp()
+  });
+};
+
+export const deleteOurWorkItem = async (id) => {
+  await deleteDoc(doc(db, 'our_works', String(id)));
+};
+
+export const reorderOurWorks = async (worksArray) => {
+  await Promise.all(
+    (worksArray || []).map((w, idx) => {
+      if (!w?.id || w.isDefault) return Promise.resolve();
+      return updateDoc(doc(db, 'our_works', String(w.id)), { order: (idx + 1) * 10 });
+    })
+  );
 };
 
 export const saveHomepageSettingsToFirestore = async (settingsData) => {

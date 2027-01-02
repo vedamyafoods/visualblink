@@ -14,6 +14,7 @@ import { ProductsPage } from './pages/ProductsPage'
 import { GrowthPlansPage } from './pages/GrowthPlansPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { TemplatesPage } from './pages/TemplatesPage'
+import { OurWorksPage } from './pages/OurWorksPage'
 import { AboutPage } from './pages/AboutPage'
 import { ContactPage } from './pages/ContactPage'
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
@@ -37,6 +38,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.A
 
 import { AuthProvider } from './context/AuthContext'
 import { AuthModal } from './Components/auth/AuthModal'
+import { buildSeoUrl, parseLocationRoute } from './utils/seoRouting'
 
 function AppContent() {
   const [darkMode, setDarkMode] = useState(false)
@@ -44,66 +46,48 @@ function AppContent() {
   const progress = useScrollProgress()
   useLenis()
 
-  // Initial page state resolved from pathname, searchParams (?page=...), or hash
+  // Initial page state resolved cleanly from SEO path OR legacy ?page=... query params
   const getPageFromUrl = () => {
-    const searchParams = new URLSearchParams(window.location.search);
-    const pageParam = searchParams.get('page');
-    if (pageParam) return pageParam;
-
-    const path = window.location.pathname.toLowerCase();
-    if (path === '/admin' || path.startsWith('/admin/')) return 'admin';
-    if (path === '/payment/success' || path === '/payment-success') return 'order-success';
-    if (path === '/payment/failed' || path === '/payment-failed') return 'payment-failed';
-    if (path === '/payment/pending' || path === '/payment-pending') return 'payment-pending';
-    return 'home';
+    const parsed = parseLocationRoute(window.location);
+    return parsed.page || 'home';
   };
 
   const [currentPage, setCurrentPageState] = useState(getPageFromUrl);
 
-  // Synchronize state with URL and browser history (pushState)
+  // Synchronize state with clean SEO path URLs and browser history (pushState)
   const setCurrentPage = (page, extraParams = {}, fragment = '') => {
-    setCurrentPageState(page);
+    const targetPage = page || 'home';
+    setCurrentPageState(targetPage);
     try {
-      const url = new URL(window.location.href);
-      if (page === 'admin') {
-        url.pathname = '/admin';
-      } else {
-        url.pathname = '/';
-      }
-
-      // Reset search params; keep home URL clean without ?page=home
-      url.search = '';
-      if (page && page !== 'home') {
-        url.searchParams.set('page', page);
-      }
-
-      // Update additional query params if provided
-      Object.entries(extraParams).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== '') {
-          url.searchParams.set(k, v);
-        }
-      });
-
-      // Update URL hash fragment if provided
-      if (fragment) {
-        url.hash = fragment.startsWith('#') ? fragment : `#${fragment}`;
-      } else {
-        url.hash = '';
-      }
-
-      window.history.pushState(null, '', url.toString());
+      const seoUrl = buildSeoUrl(targetPage, extraParams, fragment);
+      window.history.pushState(null, '', seoUrl);
       window.dispatchEvent(new Event('popstate'));
       window.dispatchEvent(new Event('urlchange'));
     } catch (e) { }
   };
 
-  // Strip legacy ?page=home from address bar if loaded directly
+  // Canonicalize legacy ?page=... query URLs to clean SEO path URLs on first mount
   useEffect(() => {
     try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.get('page') === 'home') {
-        url.searchParams.delete('page');
-        window.history.replaceState(null, '', url.toString());
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.has('page')) {
+        const parsed = parseLocationRoute(window.location);
+        const cleanUrl = buildSeoUrl(
+          parsed.page,
+          {
+            menu: parsed.menu,
+            submenu: parsed.submenu,
+            category: parsed.category,
+            subcategory: parsed.subcategory,
+            slug: parsed.slug,
+            view: parsed.view,
+            search: parsed.search,
+            orderId: parsed.orderId,
+            tab: parsed.tab
+          },
+          window.location.hash
+        );
+        window.history.replaceState(null, '', cleanUrl);
       }
     } catch (e) { }
   }, []);
@@ -207,6 +191,7 @@ function AppContent() {
         {currentPage === 'growth-plans' && <GrowthPlansPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'services' && <ServicesPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'templates' && <TemplatesPage setCurrentPage={setCurrentPage} />}
+        {currentPage === 'our-works' && <OurWorksPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'about' && <AboutPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'contact' && <ContactPage setCurrentPage={setCurrentPage} />}
         {currentPage === 'privacy-policy' && <PrivacyPolicyPage setCurrentPage={setCurrentPage} />}

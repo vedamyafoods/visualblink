@@ -18,6 +18,7 @@ import {
   subscribeToTemplates,
   incrementTemplateDownloadsInFirestore
 } from '../services/firebase'
+import { parseLocationRoute } from '../utils/seoRouting'
 
 const createSlug = (str) =>
   (str || '')
@@ -109,12 +110,7 @@ export function TemplatesPage({ setCurrentPage }) {
   const [pricingFilter, setPricingFilter] = useState('all') // 'all' | 'free' | 'premium'
   const [designerFilter, setDesignerFilter] = useState('')
   const [selectedSlug, setSelectedSlug] = useState(() => {
-    try {
-      const sp = new URLSearchParams(window.location.search)
-      return sp.get('slug') || ''
-    } catch {
-      return ''
-    }
+    return parseLocationRoute().slug || ''
   })
 
   // Subscribe to Admin-managed Templates from Firestore
@@ -125,15 +121,10 @@ export function TemplatesPage({ setCurrentPage }) {
     return () => unsub()
   }, [])
 
-  // Keep detail view synced with URL ?slug=
+  // Keep detail view synced with SEO URL path (/templates/<slug>) or legacy ?slug=
   useEffect(() => {
     const syncSlug = () => {
-      try {
-        const sp = new URLSearchParams(window.location.search)
-        setSelectedSlug(sp.get('slug') || '')
-      } catch {
-        setSelectedSlug('')
-      }
+      setSelectedSlug(parseLocationRoute().slug || '')
     }
     window.addEventListener('popstate', syncSlug)
     window.addEventListener('urlchange', syncSlug)

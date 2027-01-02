@@ -114,7 +114,7 @@ export function LoginPage({ setCurrentPage }) {
       if (setCurrentPage) {
         setCurrentPage('verify-otp');
       } else {
-        window.location.search = '?page=verify-otp';
+        window.location.pathname = '/verify-otp';
       }
     } catch (err) {
       if (err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
@@ -151,7 +151,7 @@ export function LoginPage({ setCurrentPage }) {
       if (setCurrentPage) {
         setCurrentPage('verify-otp');
       } else {
-        window.location.search = '?page=verify-otp';
+        window.location.pathname = '/verify-otp';
       }
     } catch (err) {
       console.error(err);

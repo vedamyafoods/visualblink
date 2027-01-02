@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { FiSearch, FiPackage, FiTruck, FiCheckCircle, FiClock, FiAlertCircle } from 'react-icons/fi';
 import { subscribeToOrderById } from '../services/firebase';
+import { parseLocationRoute } from '../utils/seoRouting';
 
 export function TrackOrderPage() {
-  const getSearchParams = () => new URLSearchParams(window.location.search);
-  const initialOrderId = getSearchParams().get('orderId') || '';
+  const initialOrderId = parseLocationRoute().orderId || '';
 
   const [orderIdInput, setOrderIdInput] = useState(initialOrderId);
   const [activeOrderId, setActiveOrderId] = useState(initialOrderId);

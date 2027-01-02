@@ -29,6 +29,7 @@ import { useAuth } from '../context/AuthContext'
 import { subscribeToProducts, subscribeToMegamenuCategories, subscribeToSocialMediaServices, subscribeToCatalogCategories, subscribeToSocialMediaCategories } from '../services/firebase'
 import { ProductDetailPage } from './ProductDetailPage'
 import { SocialServiceModal } from '../Components/common/SocialServiceModal'
+import { parseLocationRoute } from '../utils/seoRouting'
 
 const createSlug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -44,29 +45,29 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
   const { addToCart, toggleWishlist, isInWishlist } = useAuth()
   const prefersReducedMotion = useReducedMotion()
 
-  const getSearchParams = () => new URLSearchParams(window.location.search);
+  const getRouteState = () => parseLocationRoute(window.location);
 
   const [activeCategory, setActiveCategoryState] = useState(() => {
-    return getSearchParams().get('category') || 'All';
+    return getRouteState().category || 'All';
   });
 
   const [activeMenu, setActiveMenuState] = useState(() => {
-    return getSearchParams().get('menu') || getSearchParams().get('navMenu') || '';
+    return getRouteState().menu || '';
   });
 
   const [searchTerm, setSearchTermState] = useState(() => {
-    return getSearchParams().get('search') || '';
+    return getRouteState().search || '';
   });
 
   const [selectedSubcategory, setSelectedSubcategory] = useState(() => {
-    return getSearchParams().get('subcategory') || 'All';
+    return getRouteState().subcategory || 'All';
   });
 
   const [selectedSubmenu, setSelectedSubmenuState] = useState(() => {
-    return getSearchParams().get('submenu') || getSearchParams().get('navSubmenu') || '';
+    return getRouteState().submenu || '';
   });
   const [viewMode, setViewModeState] = useState(() => {
-    return getSearchParams().get('view') || '';
+    return getRouteState().view || '';
   });
   const [selectedFinish, setSelectedFinish] = useState('All');
   const [selectedTurnaround, setSelectedTurnaround] = useState('All');
@@ -181,18 +182,17 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     return [...(liveProducts || []), ...normalizedSocialServices];
   }, [liveProducts, liveSocialServices]);
 
-  // Listen & sync state automatically with URL searchParams (popstate, urlchange & hashchange)
+  // Listen & sync state automatically with SEO URL paths and query fallbacks
   useEffect(() => {
     const handleUrlSync = () => {
-      const searchParams = getSearchParams();
-      const cat = searchParams.get('category') || 'All';
-      const m = searchParams.get('menu') || searchParams.get('navMenu') || '';
-      const q = searchParams.get('search') || '';
-      const subcat = searchParams.get('subcategory') || 'All';
-      const sm = searchParams.get('submenu') || searchParams.get('navSubmenu') || '';
-      const vm = searchParams.get('view') || '';
-      // Support SEO-friendly slug as priority, with fallback to sku or product ID
-      const productSlugParam = searchParams.get('slug') || searchParams.get('product') || searchParams.get('sku');
+      const route = getRouteState();
+      const cat = route.category || 'All';
+      const m = route.menu || '';
+      const q = route.search || '';
+      const subcat = route.subcategory || 'All';
+      const sm = route.submenu || '';
+      const vm = route.view || '';
+      const productSlugParam = route.slug || '';
 
       setActiveCategoryState(cat);
       setActiveMenuState(m);
@@ -665,7 +665,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
     ? (activeNavMenu?.items?.find(i => i.id === selectedSubmenu || createSlug(i.name) === createSlug(selectedSubcategory))?.name ||
       (selectedSubcategory !== 'All' ? selectedSubcategory.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : selectedSubmenu.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())))
     : '';
-  const activeCatDisplayName = activeCategory !== 'All' ? activeCategory : (activeNavMenu?.title || '');
+  const activeCatDisplayName = activeNavMenu?.title || (activeCategory !== 'All' ? activeCategory.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '');
   const bannerHeading = activeSubDisplayName || activeCatDisplayName || 'Full Print & Digital Catalog';
 
   return (
@@ -1228,7 +1228,7 @@ export function ProductsPage({ onNavigateCart, setCurrentPage }) {
         service={activeSocialModal}
         onClose={() => {
           setActiveSocialModal(null);
-          if (getSearchParams().get('slug') && setCurrentPage) {
+          if (getRouteState().slug && setCurrentPage) {
             setCurrentPage('products', {
               category: activeCategory !== 'All' ? activeCategory : '',
               menu: activeMenu || '',

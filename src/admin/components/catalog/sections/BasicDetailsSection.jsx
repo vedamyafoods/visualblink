@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Package, Plus, Check, Tag, X } from 'lucide-react';
+import { Package, Plus, Check, Tag, X, Globe, RefreshCw } from 'lucide-react';
 
 const createSlug = (str) =>
   (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -21,6 +21,7 @@ export const BasicDetailsSection = ({
 }) => {
   const [relatedSearch, setRelatedSearch] = useState('');
   const [newKeywordInput, setNewKeywordInput] = useState('');
+  const [slugCustomEdited, setSlugCustomEdited] = useState(false);
   const selectedRelatedIds = formData.relatedProductIds || [];
 
   // Resolve active Main Category object & ONLY its own subcategories
@@ -105,11 +106,49 @@ export const BasicDetailsSection = ({
           <input
             type="text"
             value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') })}
+            onChange={(e) => {
+              const nextTitle = e.target.value;
+              setFormData((prev) => ({
+                ...prev,
+                title: nextTitle,
+                slug: slugCustomEdited ? (prev.slug || '') : createSlug(nextTitle)
+              }));
+            }}
             required
             className="w-full p-3 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-[14px]"
-            placeholder="e.g. Luxury Velvet Soft-Touch Business Cards"
           />
+        </div>
+
+        <div className="md:col-span-2">
+          <div className="flex items-center justify-between mb-1">
+            <label className="font-bold text-blue-700 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5" /> SEO Product URL Slug (Auto-generated &amp; Editable)
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setSlugCustomEdited(false);
+                setFormData((prev) => ({ ...prev, slug: createSlug(prev.title) }));
+              }}
+              className="text-[10.5px] font-bold text-slate-500 hover:text-blue-600 flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" /> Auto from Title
+            </button>
+          </div>
+          <input
+            type="text"
+            value={formData.slug || ''}
+            onChange={(e) => {
+              setSlugCustomEdited(true);
+              const clean = e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '');
+              setFormData((prev) => ({ ...prev, slug: clean }));
+            }}
+            placeholder="e.g. textured-visiting-card"
+            className="w-full p-2.5 rounded-xl border border-blue-200 bg-blue-50/40 font-mono font-bold text-blue-700 text-xs focus:outline-none focus:border-blue-500"
+          />
+          <span className="text-[10.5px] text-slate-400 font-mono block mt-1 truncate">
+            Live Link: visualblink.com/product/{formData.slug || createSlug(formData.title) || 'product-slug'}
+          </span>
         </div>
 
         <div>

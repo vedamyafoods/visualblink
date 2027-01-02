@@ -13,7 +13,8 @@ import {
   RefreshCw,
   CheckCircle2,
   Tag,
-  Cloud
+  Cloud,
+  Globe
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { uploadToCloudinary } from '../../../services/cloudinary';
@@ -30,9 +31,13 @@ const DEFAULT_TEMPLATE_CATEGORIES = [
   'Poster & Banner'
 ];
 
+const createTplSlug = (str) =>
+  (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 const EMPTY_FORM = {
   id: '',
   title: '',
+  slug: '',
   category: 'Packaging',
   isFree: true,
   price: 0,
@@ -65,6 +70,7 @@ export const TemplatesManager = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
   const [pickerTarget, setPickerTarget] = useState(null); // 'image' | 'video' | 'cdr' | null
+  const [slugEdited, setSlugEdited] = useState(false);
 
   const stats = useMemo(() => {
     const total = templates.length;
@@ -97,6 +103,7 @@ export const TemplatesManager = () => {
     });
     setImageUrlInput('');
     setUploadError('');
+    setSlugEdited(false);
     setModalOpen(true);
   };
 
@@ -104,10 +111,13 @@ export const TemplatesManager = () => {
     setForm({
       ...EMPTY_FORM,
       ...tpl,
+      slug: tpl.slug || createTplSlug(tpl.title || ''),
       images: Array.isArray(tpl.images) && tpl.images.length > 0 ? tpl.images : (tpl.image ? [tpl.image] : [])
     });
     setImageUrlInput('');
     setUploadError('');
+    setSlugEdited(Boolean(tpl.slug));
+    setModalOpen(true);
     setModalOpen(true);
   };
 
@@ -192,6 +202,7 @@ export const TemplatesManager = () => {
       await saveTemplate({
         ...form,
         title: form.title.trim(),
+        slug: (form.slug || createTplSlug(form.title)).replace(/^-|-$/g, ''),
         price: form.isFree ? 0 : Math.max(0, Number(form.price) || 0),
         originalPrice: form.isFree ? 0 : Math.max(Number(form.price) || 0, Number(form.originalPrice) || Number(form.price) || 0)
       });
@@ -428,10 +439,49 @@ export const TemplatesManager = () => {
                     type="text"
                     required
                     value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    onChange={(e) => {
+                      const nextTitle = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        title: nextTitle,
+                        slug: slugEdited ? (prev.slug || '') : createTplSlug(nextTitle)
+                      }));
+                    }}
                     placeholder="e.g. Premium Basmati Rice Bag Packaging Design CDR"
                     className="w-full p-3 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-blue-500"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10.5px] font-bold uppercase text-blue-700 flex items-center gap-1">
+                      <Globe className="w-3.5 h-3.5" /> SEO Template URL Slug (Auto-generated &amp; Editable)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSlugEdited(false);
+                        setForm((prev) => ({ ...prev, slug: createTplSlug(prev.title) }));
+                      }}
+                      className="text-[10.5px] font-bold text-slate-500 hover:text-blue-600 flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Auto from Name
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={form.slug || ''}
+                    onChange={(e) => {
+                      setSlugEdited(true);
+                      const clean = e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '');
+                      setForm((prev) => ({ ...prev, slug: clean }));
+                    }}
+                    placeholder="e.g. basmati-rice-bag-packaging-cdr"
+                    className="w-full p-2.5 rounded-xl border border-blue-200 bg-blue-50/40 font-mono font-bold text-blue-700 text-xs focus:outline-none focus:border-blue-500"
+                  />
+                  <span className="text-[10.5px] text-slate-400 font-mono block mt-1 truncate">
+                    Live Link: visualblink.com/templates/{form.slug || createTplSlug(form.title) || 'template-slug'}
+                  </span>
                 </div>
 
                 <div>
